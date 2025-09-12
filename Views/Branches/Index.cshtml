@@ -1,0 +1,94 @@
+@model IEnumerable<LMS_WEB_APP.Models.Branch>
+
+
+
+<div class="container-xxl flex-grow-1 container-p-y">
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center border-bottom">
+      <h4 class="card-title mb-0">Branch Master</h4>
+      <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createBranchModal">
+        <i class="fas fa-plus me-2"></i>Create New Branch
+      </button>
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table id='branchTable' class="display table table-bordered" style="min-width: 845px">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Branch Name</th>
+              <th>Created At</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var branch in Model)
+            {
+              <tr>
+                <td>@branch.Id</td>
+                <td>@branch.BranchName</td>
+                <td>@branch.CreatedAt.ToString("dd-MM-yyyy")</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal fade" id="createBranchModal" tabindex="-1" aria-labelledby="createBranchLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="branchForm">
+        <div class="modal-header">
+          <h5 class="modal-title" id="createBranchLabel">Create Branch</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="branchName" class="form-label">Branch Name</label>
+            <input type="text" class="form-control" id="branchName" name="BranchName" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-success">Save Branch</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+  <script>
+    $(document).ready(function () {
+
+      $('#branchTable').DataTable({
+        // DataTable options
+      });
+
+      $('#branchForm').on('submit', function (e) {
+        e.preventDefault();
+
+        $.ajax({
+          type: 'POST',
+          url: '@Url.Action("CreateBranch", "Branches")',
+          data: $(this).serialize(),
+          success: function (response) {
+            if (response.success) {
+              alert(response.message);
+              $('#createBranchModal').modal('hide');
+              location.reload(); // or fetch updated list via AJAX
+            } else {
+              alert("Failed: " + response.message);
+            }
+          },
+          error: function () {
+            alert('An error occurred while saving branch.');
+          }
+        });
+      });
+    });
+  </script>
+}

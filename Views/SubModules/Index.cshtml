@@ -1,0 +1,108 @@
+@model IEnumerable<LMS_WEB_APP.Models.SubModule>
+@using LMS_WEB_APP.Models
+
+<div class="container-xxl flex-grow-1 container-p-y">
+  <div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center border-bottom ">
+      <h4 class="card-title">Sub-Module Master</h4>
+      <button type="button" class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#createSubModuleModal">
+        Create New Sub-Module
+      </button>
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table id='subModuleTable' class="display table table-bordered" style="min-width: 845px">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Sub-Module Name</th>
+              <th>Module Name</th>
+              <th>Created At</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var subModule in Model)
+            {
+              <tr>
+                <td>@subModule.Id</td>
+                <td>@subModule.SubModuleName</td>
+                <td>@subModule.Module?.ModuleName</td>
+                <td>@subModule.CreatedAt.ToString("dd-MM-yyyy")</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+  
+<div class="modal fade" id="createSubModuleModal" tabindex="-1" aria-labelledby="createSubModuleLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="subModuleForm">
+        <div class="modal-header">
+          <h5 class="modal-title" id="createSubModuleLabel">Create Sub-Module</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="subModuleName" class="form-label">Sub-Module Name</label>
+            <input type="text" class="form-control" id="subModuleName" name="subModuleName" required />
+          </div>
+          <div class="mb-3">
+            <label for="moduleId" class="form-label">Module</label>
+            <select class="form-control" id="moduleId" name="moduleId" required>
+              <option value="">Select Module</option>
+              @* Populate this with modules from ViewBag.Modules or similar *@
+              @if (ViewBag.Modules != null)
+              {
+                  foreach (Module module in ViewBag.Modules)
+                  {
+                      <option value="@module.Id">@module.ModuleName</option>
+                  }
+              }
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-success">Save Sub-Module</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+  <script>
+    $(document).ready(function () {
+
+       $('#subModuleTable').DataTable({
+          // DataTable options
+      });
+      
+      $('#subModuleForm').on('submit', function (e) {
+        e.preventDefault();
+
+        $.ajax({
+          type: 'POST',
+          url: '@Url.Action("CreateSubModule", "SubModules")',
+          data: $(this).serialize(),
+          success: function (response) {
+            if (response.success) {
+              alert(response.message);
+              $('#createSubModuleModal').modal('hide');
+              location.reload(); // or fetch updated list via AJAX
+            } else {
+              alert("Failed: " + response.message);
+            }
+          },
+          error: function () {
+            alert('An error occurred while saving sub-module.');
+          }
+        });
+      });
+    });
+  </script>
+}

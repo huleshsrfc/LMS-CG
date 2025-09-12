@@ -1,0 +1,1011 @@
+@model IEnumerable<LMS_WEB_APP.Models.Deposit>
+
+@{
+    ViewData["Title"] = "Bulk Deposits";
+}
+
+<!-- Success/Error Messages -->
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <strong>Success!</strong> @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <strong>Error!</strong> @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center border-bottom">
+            <div>
+                <h4 class="card-title mb-0">Bulk Uploaded Deposits</h4>
+                <small class="text-muted">Showing deposits created via bulk upload</small>
+            </div>
+            <div>
+                <a href="/Deposit" class="btn btn-outline-secondary me-2">
+                    <i class="fas fa-arrow-left me-1"></i>Back to All Deposits
+                </a>
+                <button 
+                    requires-permission-module="BulkDeposit"
+                    requires-permission-sub="UploadDeposit"
+                    requires-permission-write="true" type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#bulkUploadModal">
+                    <i class="fas fa-upload me-2"></i>New Bulk Upload
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table id="bulkDepositsTable" class="display table table-bordered" style="min-width: 845px">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Member Code</th>
+                            <th>Member Name</th>
+                            <th>Mobile Number</th>
+                            <th>Amount</th>
+                            <th>Loan Amount</th>
+                            <th>Interest</th>
+                            <th>Deposit Date</th>
+                            <th>Created Date</th>
+                            <th>Created By</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            int counter = 1;
+                            @foreach (var deposit in Model)
+                            {
+                                <tr>
+                                    <td>@counter</td>
+                                    <td>@(deposit.Member?.MemberCode ?? deposit.MemberUserCode)</td>
+                                    <td>@(deposit.Member?.Name ?? deposit.MemberName)</td>
+                                    <td>@(deposit.Member?.MobileNumber ?? deposit.MemberMobileNumber)</td>
+                                    <td>₹@deposit.Amount.ToString("N2")</td>
+                                    <td>₹@(deposit.LoanAmount?.ToString("N2") ?? "0.00")</td>
+                                    <td>₹@(deposit.Interest?.ToString("N2") ?? "0.00")</td>
+                                    <td>@deposit.DepositDate.ToString("dd/MM/yyyy")</td>
+                                    <td>@deposit.CreatedDate.ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>@deposit.CreatedBy</td>
+                                    <td>
+                                        @if (deposit.Status)
+                                        {
+                                            <span class="badge bg-success">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger">Inactive</span>
+                                        }
+                                    </td>
+                                    <td  >
+                                        <button type="button" class="btn btn-sm btn-info me-1" onclick="viewBulkDeposit(@deposit.Id)">
+                                            <i class="fas fa-eye me-1"></i>View
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-primary me-1" onclick="editBulkDeposit(@deposit.Id)">
+                                            <i class="fas fa-edit me-1"></i>Edit
+                                        </button>
+                                        <button type="button" class="btn btn-sm btn-danger" onclick="deleteBulkDeposit(@deposit.Id)">
+                                            <i class="fas fa-trash me-1"></i>Delete
+                                        </button>
+                                    </td>
+                                </tr>
+                                counter++;
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="12" class="text-center text-muted py-4">
+                                    <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+                                    No bulk uploaded deposits found
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- View Bulk Deposit Modal -->
+<div class="modal fade" id="viewBulkDepositModal" tabindex="-1" aria-labelledby="viewBulkDepositModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewBulkDepositModalLabel">Bulk Deposit Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="bulkDepositDetails">
+                    <!-- Details will be loaded here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="editFromViewBtn" onclick="editFromView()">
+                    <i class="fas fa-edit me-1"></i>Edit
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Bulk Deposit Modal -->
+<div class="modal fade" id="editBulkDepositModal" tabindex="-1" aria-labelledby="editBulkDepositModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editBulkDepositModalLabel">Edit Bulk Deposit</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="editBulkDepositForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="editBulkId" name="Id" />
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <!-- Member Information (Read-only) -->
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <h6 class="text-primary">Member Information</h6>
+                                <hr>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label class="form-label">Member Code</label>
+                                <input type="text" class="form-control" id="editMemberCode" readonly>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Member Name</label>
+                                <input type="text" class="form-control" id="editMemberName" readonly>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">Mobile Number</label>
+                                <input type="text" class="form-control" id="editMemberMobile" readonly>
+                            </div>
+                        </div>
+
+                        <!-- Receipt Information -->
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <h6 class="text-primary">Receipt Information</h6>
+                                <hr>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="editReceiptType" class="form-label">Receipt Type</label>
+                                <select class="form-select" id="editReceiptType" name="ReceiptType" required>
+                                    @if (ViewBag.ReceiptTypes != null)
+                                    {
+                                        @foreach (var receiptType in ViewBag.ReceiptTypes)
+                                        {
+                                            <option value="@receiptType.Value">@receiptType.Text</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="editCheckTransactionNo" class="form-label">Check/Transaction No</label>
+                                <input type="text" class="form-control" id="editCheckTransactionNo" name="CheckTransactionNo">
+                            </div>
+                        </div>
+
+                        <!-- Loan Information -->
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <h6 class="text-primary">Loan Information</h6>
+                                <hr>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="editLoanId" class="form-label">Loan ID</label>
+                                <input type="number" class="form-control" id="editLoanId" name="LoanId">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="editLoanAmount" class="form-label">Loan Amount</label>
+                                <input type="number" step="0.01" class="form-control" id="editLoanAmount" name="LoanAmount">
+                            </div>
+                        </div>
+
+                        <!-- Deposit Amounts -->
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <h6 class="text-primary">Deposit Amounts</h6>
+                                <hr>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="editAmount" class="form-label">Total Amount <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" class="form-control" id="editAmount" name="Amount" required>
+                            </div>
+                            <div class="col-md-4">
+                                <label for="editInterest" class="form-label">Interest</label>
+                                <input type="number" step="0.01" class="form-control" id="editInterest" name="Interest">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="editFixAmount" class="form-label">Fix Amount</label>
+                                <input type="number" step="0.01" class="form-control" id="editFixAmount" name="FixAmount">
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-4">
+                                <label for="editAmanat" class="form-label">Amanat/अमानत</label>
+                                <input type="number" step="0.01" class="form-control" id="editAmanat" name="Amanat">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="editKutumbkosh" class="form-label">Kutumbkosh/कुटुंबकोश</label>
+                                <input type="number" step="0.01" class="form-control" id="editKutumbkosh" name="Kutumbkosh">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="editAnshpunji" class="form-label">Anshpunji/अंशपूंजी</label>
+                                <input type="number" step="0.01" class="form-control" id="editAnshpunji" name="Anshpunji">
+                            </div>
+                        </div>
+
+                        <!-- Other Information -->
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <h6 class="text-primary">Other Information</h6>
+                                <hr>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-md-6">
+                                <label for="editDepositDate" class="form-label">Deposit Date <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="editDepositDate" name="DepositDate" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="editStatus" class="form-label">Status</label>
+                                <select class="form-select" id="editStatus" name="Status" required>
+                                    <option value="true">Active</option>
+                                    <option value="false">Inactive</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-12">
+                                <label for="editDescription" class="form-label">Description/Note</label>
+                                <textarea class="form-control" id="editDescription" name="Description" rows="3"></textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Update Deposit
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Include the bulk upload modal from the previous artifact -->
+<!-- You can copy the bulkUploadModal from the previous HTML artifact here -->
+
+
+<!-- Bulk Upload Modal -->
+<div class="modal fade" id="bulkUploadModal" tabindex="-1" aria-labelledby="bulkUploadModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="bulkUploadModalLabel">Bulk Deposit Upload</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Upload Form -->
+                <div id="uploadSection">
+                    <div class="row mb-4">
+                        <div class="col-md-8">
+                            <h6 class="mb-3">Upload Instructions:</h6>
+                            <div class="alert alert-info">
+                                <p class="mb-2"><strong>File Format:</strong> Excel (.xlsx, .xls) or CSV files are
+                                    supported</p>
+                                <p class="mb-2"><strong>Required Columns:</strong></p>
+                                <ul class="mb-2">
+                                    <li>member_name - Member full name</li>
+                                    <li>member_code - Unique member code</li>
+                                    <li>loan_id - Loan ID (optional)</li>
+                                    <li>amount - Deposit amount (required)</li>
+                                    <li>fix_amt - Fixed amount (optional)</li>
+                                    <li>amanat - Amanat amount (optional)</li>
+                                    <li>anshpunji - Anshpunji amount (optional)</li>
+                                    <li>kutumb - Kutumbkosh amount (optional)</li>
+                                    <li>loan_amount - Loan amount (optional)</li>
+                                    <li>interest - Interest amount (optional)</li>
+                                    <li>note_remark - Description/Note (optional)</li>
+                                    <li>payment_date - Date in format M/d/yyyy (e.g., 1/15/2024)</li>
+                                </ul>
+                                <p class="mb-0"><strong>Sample Data:</strong>
+                                    Nilesh,NIL101,10000,0,0,0,0,0,100000,1000,this is note section,1/15/2024</p>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="card">
+                                <div class="card-header">
+                                    <h6 class="mb-0">Download Template</h6>
+                                </div>
+                                <div class="card-body text-center">
+                                    <button type="button" class="btn btn-outline-primary btn-sm mb-2"
+                                        onclick="downloadTemplate()">
+                                        <i class="fas fa-download me-1"></i>Download Excel Template
+                                    </button>
+                                    <br>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm"
+                                        onclick="downloadCsvTemplate()">
+                                        <i class="fas fa-download me-1"></i>Download CSV Template
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- File Upload -->
+                    <form id="bulkUploadForm" enctype="multipart/form-data">
+                        @Html.AntiForgeryToken()
+                        <div class="mb-3">
+                            <label for="uploadFile" class="form-label">Select File</label>
+                            <input type="file" class="form-control" id="uploadFile" name="uploadFile"
+                                accept=".xlsx,.xls,.csv" required>
+                            <div class="form-text">Maximum file size: 10MB</div>
+                        </div>
+                        <div class="text-end">
+                            <button type="button" class="btn btn-secondary me-2" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-upload me-1"></i>Process File
+                            </button>
+                        </div>
+                    </form>
+
+                    <!-- Upload Progress -->
+                    <div id="uploadProgress" class="mt-3" style="display: none;">
+                        <div class="d-flex align-items-center">
+                            <div class="spinner-border spinner-border-sm me-2" role="status">
+                                <span class="visually-hidden">Processing...</span>
+                            </div>
+                            <span>Processing file...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Preview Section -->
+                <div id="previewSection" style="display: none;">
+                    <div class="row mb-3">
+                        <div class="col-md-12">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <h6>Upload Summary</h6>
+                                <button type="button" class="btn btn-sm btn-outline-secondary" onclick="resetUpload()">
+                                    <i class="fas fa-arrow-left me-1"></i>Upload New File
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Summary Cards -->
+                    <div class="row mb-4">
+                        <div class="col-md-3">
+                            <div class="card text-center border-primary">
+                                <div class="card-body">
+                                    <h5 class="card-title text-primary" id="totalRecords">0</h5>
+                                    <p class="card-text">Total Records</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card text-center border-success">
+                                <div class="card-body">
+                                    <h5 class="card-title text-success" id="validRecords">0</h5>
+                                    <p class="card-text">Valid Records</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card text-center border-danger">
+                                <div class="card-body">
+                                    <h5 class="card-title text-danger" id="invalidRecords">0</h5>
+                                    <p class="card-text">Invalid Records</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="card text-center border-warning">
+                                <div class="card-body">
+                                    <h5 class="card-title text-warning" id="errorCount">0</h5>
+                                    <p class="card-text">Errors</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Data Preview Table -->
+                    <div class="table-responsive">
+                        <table id="previewTable" class="table table-striped table-sm">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Status</th>
+                                    <th>Member Code</th>
+                                    <th>Member Name</th>
+                                    <th>Loan ID</th>
+                                    <th>Amount</th>
+                                    <th>Fix Amount</th>
+                                    <th>Amanat</th>
+                                    <th>Anshpunji</th>
+                                    <th>Kutumbkosh</th>
+                                    <th>Payment Date</th>
+                                    <th>Error</th>
+                                </tr>
+                            </thead>
+                            <tbody id="previewTableBody">
+                                <!-- Data will be populated here -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Confirm Upload -->
+                    <div class="text-end mt-3">
+                        <button type="button" class="btn btn-secondary me-2" onclick="resetUpload()">Cancel</button>
+                        <button type="button" class="btn btn-success" id="confirmUploadBtn"
+                            onclick="confirmBulkUpload()">
+                            <i class="fas fa-check me-1"></i>Confirm Upload
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+@section Scripts {
+<!-- Add this button to your existing deposit index page header -->
+    <script type="text/template" id="bulkUploadButton">
+            <button type="button" class="btn btn-success me-2" data-bs-toggle="modal" data-bs-target="#bulkUploadModal">
+                <i class="fas fa-upload me-2"></i>Bulk Upload
+            </button>
+        </script>
+
+    <script>
+        // Bulk Upload JavaScript Functions
+        function getAntiForgeryToken() {
+            return $('input[name="__RequestVerificationToken"]').val();
+        }
+
+        // Download Excel template
+        function downloadTemplate() {
+            const data = [
+                ['member_name', 'member_code', 'loan_id', 'amount', 'fix_amt', 'amanat', 'anshpunji', 'kutumb', 'loan_amount', 'interest', 'note_remark', 'payment_date'],
+                ['Nilesh Kumar', 'NIL101', '10000', '5000', '0', '0', '0', '0', '100000', '1000', 'Sample deposit note', '1/15/2024'],
+                ['Rajesh Sharma', 'RAJ102', '10001', '7500', '1000', '500', '200', '300', '150000', '1500', 'Another sample note', '1/16/2024']
+            ];
+
+            // Create CSV content
+            const csvContent = data.map(row => row.join(',')).join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.setAttribute('hidden', '');
+            a.setAttribute('href', url);
+            a.setAttribute('download', 'bulk_deposit_template.csv');
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        // Download CSV template
+        function downloadCsvTemplate() {
+            downloadTemplate(); // Same as Excel template for now
+        }
+
+        // Handle bulk upload form submission
+        document.getElementById('bulkUploadForm').addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            const fileInput = document.getElementById('uploadFile');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                alert('Please select a file to upload.');
+                return;
+            }
+
+            // Show progress
+            document.getElementById('uploadProgress').style.display = 'block';
+
+            const formData = new FormData();
+            formData.append('uploadFile', file);
+            formData.append('__RequestVerificationToken', getAntiForgeryToken());
+
+            fetch('/Deposit/ProcessBulkUpload', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('uploadProgress').style.display = 'none';
+
+                    if (data.success) {
+                        showPreview(data.data);
+                    } else {
+                        showAlert('danger', data.message);
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('uploadProgress').style.display = 'none';
+                    console.error('Error:', error);
+                    showAlert('danger', 'Error processing file. Please try again.');
+                });
+        });
+
+        // Show preview of uploaded data
+        function showPreview(uploadResult) {
+            document.getElementById('uploadSection').style.display = 'none';
+            document.getElementById('previewSection').style.display = 'block';
+
+            // Update summary cards
+            document.getElementById('totalRecords').textContent = uploadResult.totalRecords;
+            document.getElementById('validRecords').textContent = uploadResult.successfulRecords;
+            document.getElementById('invalidRecords').textContent = uploadResult.failedRecords;
+            document.getElementById('errorCount').textContent = uploadResult.errors.length;
+
+            // Populate preview table
+            const tableBody = document.getElementById('previewTableBody');
+            tableBody.innerHTML = '';
+
+            uploadResult.processedData.forEach(item => {
+                const row = document.createElement('tr');
+                const statusClass = item.status === 'Valid' ? 'text-success' : 'text-danger';
+                const statusIcon = item.status === 'Valid' ? 'fas fa-check-circle' : 'fas fa-times-circle';
+
+                row.innerHTML = `
+                        <td><i class="${statusIcon} ${statusClass}"></i> ${item.status}</td>
+                        <td>${item.memberCode || ''}</td>
+                        <td>${item.memberName || ''}</td>
+                        <td>${item.loanId || ''}</td>
+                        <td>₹${item.amount?.toLocaleString() || '0'}</td>
+                        <td>₹${item.fixAmount?.toLocaleString() || '0'}</td>
+                        <td>₹${item.amanat?.toLocaleString() || '0'}</td>
+                        <td>₹${item.anshpunji?.toLocaleString() || '0'}</td>
+                        <td>₹${item.kutumbkosh?.toLocaleString() || '0'}</td>
+                        <td>${new Date(item.paymentDate).toLocaleDateString()}</td>
+                        <td class="text-danger">${item.errorMessage || ''}</td>
+                    `;
+
+                if (item.status !== 'Valid') {
+                    row.classList.add('table-danger');
+                }
+
+                tableBody.appendChild(row);
+            });
+
+            // Enable/disable confirm button based on valid records
+            const confirmBtn = document.getElementById('confirmUploadBtn');
+            confirmBtn.disabled = uploadResult.successfulRecords === 0;
+        }
+
+        // Confirm bulk upload
+        function confirmBulkUpload() {
+            if (!confirm('Are you sure you want to upload all valid records? This action cannot be undone.')) {
+                return;
+            }
+
+            const confirmBtn = document.getElementById('confirmUploadBtn');
+            confirmBtn.disabled = true;
+            confirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Uploading...';
+
+            fetch('/Deposit/ConfirmBulkUpload', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `__RequestVerificationToken=${getAntiForgeryToken()}`
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        showAlert('success', data.message);
+                        document.getElementById('bulkUploadModal').querySelector('.btn-close').click();
+
+                        // Refresh the deposits table if it exists
+                        if (typeof refreshDepositsTable === 'function') {
+                            refreshDepositsTable();
+                        } else {
+                            // Reload the page as fallback
+                            setTimeout(() => {
+                                location.reload();
+                            }, 2000);
+                        }
+                    } else {
+                        showAlert('danger', data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showAlert('danger', 'Error during upload. Please try again.');
+                })
+                .finally(() => {
+                    confirmBtn.disabled = false;
+                    confirmBtn.innerHTML = '<i class="fas fa-check me-1"></i>Confirm Upload';
+                });
+        }
+
+        // Reset upload form
+        function resetUpload() {
+            document.getElementById('uploadSection').style.display = 'block';
+            document.getElementById('previewSection').style.display = 'none';
+            document.getElementById('bulkUploadForm').reset();
+            document.getElementById('previewTableBody').innerHTML = '';
+        }
+
+        // Show alert messages
+        function showAlert(type, message) {
+            const alertHtml = `
+                    <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+                        <strong>${type === 'success' ? 'Success!' : 'Error!'}</strong> ${message}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                `;
+
+            // Insert at the top of the page or modal
+            const container = document.querySelector('.container-xxl') || document.body;
+            container.insertAdjacentHTML('afterbegin', alertHtml);
+
+            // Auto-hide after 5 seconds
+            setTimeout(() => {
+                const alert = document.querySelector('.alert');
+                if (alert) {
+                    alert.remove();
+                }
+            }, 5000);
+        }
+
+        // Reset modal when closed
+        document.getElementById('bulkUploadModal').addEventListener('hidden.bs.modal', function () {
+            resetUpload();
+        });
+    </script>
+
+
+<script>
+let currentDepositData = null;
+
+// Get anti-forgery token
+function getAntiForgeryToken() {
+    return $('input[name="__RequestVerificationToken"]').val();
+}
+
+// View bulk deposit details
+function viewBulkDeposit(id) {
+    fetch(`/Deposit/GetBulkDepositDetails/${id}`)
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                currentDepositData = result.data;
+                showBulkDepositDetails(result.data);
+                const modal = new bootstrap.Modal(document.getElementById('viewBulkDepositModal'));
+                modal.show();
+            } else {
+                showAlert('danger', result.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('danger', 'Error loading deposit details');
+        });
+}
+
+// Show bulk deposit details in view modal
+function showBulkDepositDetails(data) {
+    const detailsHtml = `
+        <div class="row">
+            <div class="col-12 mb-3">
+                <h6 class="text-primary">Member Information</h6>
+                <hr>
+            </div>
+        </div>
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <p><strong>Member Code:</strong> ${data.memberUserCode || 'N/A'}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Member Name:</strong> ${data.memberName || 'N/A'}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Mobile Number:</strong> ${data.memberMobileNumber || 'N/A'}</p>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-12 mb-3">
+                <h6 class="text-primary">Receipt Information</h6>
+                <hr>
+            </div>
+        </div>
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <p><strong>Receipt Type:</strong> ${data.receiptType || 'N/A'}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>Check/Transaction No:</strong> ${data.checkTransactionNo || 'N/A'}</p>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-12 mb-3">
+                <h6 class="text-primary">Loan Information</h6>
+                <hr>
+            </div>
+        </div>
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <p><strong>Loan ID:</strong> ${data.loanId || 'N/A'}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>Loan Amount:</strong> ₹${data.loanAmount ? parseFloat(data.loanAmount).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '0.00'}</p>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-12 mb-3">
+                <h6 class="text-primary">Deposit Amounts</h6>
+                <hr>
+            </div>
+        </div>
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <p><strong>Total Amount:</strong> <span class="text-success fw-bold">₹${parseFloat(data.amount).toLocaleString('en-IN', {minimumFractionDigits: 2})}</span></p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Interest:</strong> ₹${data.interest ? parseFloat(data.interest).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '0.00'}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Fix Amount:</strong> ₹${data.fixAmount ? parseFloat(data.fixAmount).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '0.00'}</p>
+            </div>
+        </div>
+        <div class="row mb-4">
+            <div class="col-md-4">
+                <p><strong>Amanat/अमानत:</strong> ₹${data.amanat ? parseFloat(data.amanat).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '0.00'}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Kutumbkosh/कुटुंबकोश:</strong> ₹${data.kutumbkosh ? parseFloat(data.kutumbkosh).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '0.00'}</p>
+            </div>
+            <div class="col-md-4">
+                <p><strong>Anshpunji/अंशपूंजी:</strong> ₹${data.anshpunji ? parseFloat(data.anshpunji).toLocaleString('en-IN', {minimumFractionDigits: 2}) : '0.00'}</p>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-12 mb-3">
+                <h6 class="text-primary">Other Information</h6>
+                <hr>
+            </div>
+        </div>
+        <div class="row mb-4">
+            <div class="col-md-6">
+                <p><strong>Deposit Date:</strong> ${new Date(data.depositDate).toLocaleDateString('en-GB')}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>Status:</strong> <span class="badge ${data.status ? 'bg-success' : 'bg-danger'}">${data.status ? 'Active' : 'Inactive'}</span></p>
+            </div>
+        </div>
+        <div class="row mb-4">
+            <div class="col-12">
+                <p><strong>Description/Note:</strong></p>
+                <div class="bg-light p-3 rounded">
+                    ${data.description || 'No description provided'}
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-12 mb-3">
+                <h6 class="text-primary">Audit Information</h6>
+                <hr>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-6">
+                <p><strong>Created Date:</strong> ${data.createdDate}</p>
+                <p><strong>Created By:</strong> ${data.createdBy}</p>
+            </div>
+            <div class="col-md-6">
+                <p><strong>Updated Date:</strong> ${data.updatedDate || 'Never updated'}</p>
+                <p><strong>Updated By:</strong> ${data.updatedBy || 'N/A'}</p>
+            </div>
+        </div>
+    `;
+    
+    document.getElementById('bulkDepositDetails').innerHTML = detailsHtml;
+    document.getElementById('editFromViewBtn').setAttribute('data-id', data.id);
+}
+
+// Edit from view modal
+function editFromView() {
+    if (currentDepositData) {
+        document.getElementById('viewBulkDepositModal').querySelector('.btn-close').click();
+        setTimeout(() => {
+            editBulkDeposit(currentDepositData.id);
+        }, 300);
+    }
+}
+
+// Edit bulk deposit
+function editBulkDeposit(id) {
+    fetch(`/Deposit/GetBulkDepositDetails/${id}`)
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                populateEditForm(result.data);
+                const modal = new bootstrap.Modal(document.getElementById('editBulkDepositModal'));
+                modal.show();
+            } else {
+                showAlert('danger', result.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('danger', 'Error loading deposit for edit');
+        });
+}
+
+// Populate edit form with data
+function populateEditForm(data) {
+    document.getElementById('editBulkId').value = data.id;
+    document.getElementById('editMemberCode').value = data.memberUserCode || '';
+    document.getElementById('editMemberName').value = data.memberName || '';
+    document.getElementById('editMemberMobile').value = data.memberMobileNumber || '';
+    document.getElementById('editReceiptType').value = data.receiptType || 'Cash';
+    document.getElementById('editCheckTransactionNo').value = data.checkTransactionNo || '';
+    document.getElementById('editLoanId').value = data.loanId || '';
+    document.getElementById('editLoanAmount').value = data.loanAmount || '';
+    document.getElementById('editAmount').value = data.amount || '';
+    document.getElementById('editInterest').value = data.interest || '';
+    document.getElementById('editFixAmount').value = data.fixAmount || '';
+    document.getElementById('editAmanat').value = data.amanat || '';
+    document.getElementById('editKutumbkosh').value = data.kutumbkosh || '';
+    document.getElementById('editAnshpunji').value = data.anshpunji || '';
+    document.getElementById('editDepositDate').value = data.depositDate;
+    document.getElementById('editStatus').value = data.status.toString();
+    document.getElementById('editDescription').value = data.description || '';
+}
+
+// Handle edit form submission
+document.getElementById('editBulkDepositForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    formData.append('__RequestVerificationToken', getAntiForgeryToken());
+    
+    // Convert FormData to URL encoded string
+    const urlEncodedData = new URLSearchParams();
+    for (const [key, value] of formData) {
+        urlEncodedData.append(key, value);
+    }
+    
+    const submitBtn = this.querySelector('button[type="submit"]');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i>Updating...';
+    
+    fetch('/Deposit/UpdateBulkDeposit', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: urlEncodedData.toString()
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showAlert('success', data.message);
+            document.getElementById('editBulkDepositModal').querySelector('.btn-close').click();
+            
+            // Refresh the table
+            setTimeout(() => {
+                location.reload();
+            }, 1500);
+        } else {
+            showAlert('danger', data.message);
+            if (data.errors && data.errors.length > 0) {
+                console.error('Validation errors:', data.errors);
+            }
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        showAlert('danger', 'Error updating deposit. Please try again.');
+    })
+    .finally(() => {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+    });
+});
+
+// Delete bulk deposit
+function deleteBulkDeposit(id) {
+    if (confirm('Are you sure you want to delete this bulk deposit? This action cannot be undone.')) {
+        fetch('/Deposit/DeleteBulkDeposit', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: `id=${id}&__RequestVerificationToken=${getAntiForgeryToken()}`
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showAlert('success', data.message);
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            } else {
+                showAlert('danger', data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showAlert('danger', 'Error deleting deposit');
+        });
+    }
+}
+
+// Show alert messages
+function showAlert(type, message) {
+    const alertHtml = `
+        <div class="alert alert-${type} alert-dismissible fade show" role="alert">
+            <strong>${type === 'success' ? 'Success!' : 'Error!'}</strong> ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    `;
+    
+    const container = document.querySelector('.container-xxl');
+    container.insertAdjacentHTML('afterbegin', alertHtml);
+    
+    // Auto-hide after 5 seconds
+    setTimeout(() => {
+        const alert = document.querySelector('.alert');
+        if (alert) {
+            alert.remove();
+        }
+    }, 5000);
+}
+
+// Initialize DataTable
+$(document).ready(function () {
+    if ($.fn.DataTable) {
+        $('#bulkDepositsTable').DataTable({
+            responsive: true,
+            pageLength: 10,
+            order: [[8, 'desc']], // Order by Created Date descending
+            columnDefs: [
+                { orderable: false, targets: [11] } // Disable sorting on Actions column
+            ],
+            language: {
+                emptyTable: "No bulk uploaded deposits found"
+            }
+        });
+    }
+});
+
+// Reset edit form when modal is closed
+document.getElementById('editBulkDepositModal').addEventListener('hidden.bs.modal', function() {
+    document.getElementById('editBulkDepositForm').reset();
+});
+</script>
+}

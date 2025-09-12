@@ -1,0 +1,994 @@
+@model IEnumerable<LMS_WEB_APP.Models.Ledger>
+
+@{
+    ViewData["Title"] = "Ledger";
+}
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>
+                        <i class="fas fa-book"></i> Ledger Management
+                        <small>Track all financial transactions</small>
+                    </h1>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Panel -->
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="card-title">
+                <i class="fas fa-filter"></i> Filters
+            </h5>
+        </div>
+        <div class="card-body">
+            <form id="filterForm" method="get">
+                <div class="row">
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Search</label>
+                            <input type="text" class="form-control filter-input" id="searchString" name="searchString"
+                                placeholder="Transaction ID, Member Name, Particulars">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-group">
+                            <label>Member</label>
+                            <select id="memberId" name="memberId" class="form-control filter-select">
+                                <option value="">All Members</option>
+                                @if (ViewBag.Members != null)
+                                {
+                                    @foreach (var member in ViewBag.Members)
+                                    {
+                                        <option value="@member.Value">@member.Text</option>
+                                    }
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>From Date</label>
+                            <input type="date" class="form-control filter-input" id="fromDate" name="fromDate">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>To Date</label>
+                            <input type="date" class="form-control filter-input" id="toDate" name="toDate">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <div class="form-group">
+                            <label>&nbsp;</label>
+                            <div>
+                                <button type="button" class="btn btn-info" onclick="applyFilters()">
+                                    <i class="fas fa-search"></i> Filter
+                                </button>
+                                <button type="button" class="btn btn-secondary" onclick="resetFilters()">
+                                    <i class="fas fa-redo"></i> Reset
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+            <!-- Summary Panel -->
+            <div id="summaryPanel" class="row mt-8">
+                <!-- Summary cards will be loaded here via AJAX -->
+            </div>
+        </div>
+    </div>
+
+    @* <!-- Summary Panel -->
+    <div id="summaryPanel" class="row mb-4">
+        <!-- Summary cards will be loaded here via AJAX -->
+    </div> *@
+
+    <!-- Ledger Table -->
+    <div class="card">
+        <div class="card-header">
+            <h5 class="card-title">
+                <i class="fas fa-list"></i> Ledger Entries
+                <small class="text-muted" id="recordCount"></small>
+            </h5>
+        </div>
+        <div class="card-body">
+            <div id="loadingSpinner" class="text-center py-5" style="display:none;">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="sr-only">Loading...</span>
+                </div>
+                <p class="mt-2">Loading ledger entries...</p>
+            </div>
+
+            <div id="ledgerTableContainer">
+                <!-- Table will be loaded here via AJAX -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modals -->
+
+<!-- Create/Edit Modal -->
+<div class="modal fade" id="ledgerModal" tabindex="-1" role="dialog" aria-labelledby="ledgerModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="ledgerModalLabel">Ledger Entry</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div id="ledgerModalBody" class="modal-body">
+                <!-- Form will be loaded here -->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Details Modal -->
+<div class="modal fade" id="detailsModal" tabindex="-1" role="dialog" aria-labelledby="detailsModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="detailsModalLabel">
+                    <i class="fas fa-eye"></i> Ledger Entry Details
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div id="detailsModalBody" class="modal-body">
+                <!-- Details will be loaded here -->
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" role="dialog" aria-labelledby="deleteModalLabel"
+    aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">
+                    <i class="fas fa-trash text-danger"></i> Confirm Delete
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>Are you sure you want to delete this ledger entry?</p>
+                <p class="text-danger"><strong>This action cannot be undone.</strong></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                <button type="button" id="confirmDeleteBtn" class="btn btn-danger">
+                    <i class="fas fa-trash"></i> Delete
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+
+    <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/jquery.dataTables.min.css">
+    <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.dataTables.min.css">
+
+    <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+    <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+    <script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.print.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/pdfmake.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdfmake/0.2.7/vfs_fonts.js"></script>
+
+    <script>
+        let currentPage = 1;
+        let totalPages = 1;
+        let deleteId = null;
+
+        @* $(document).ready(function () {
+            $('#ledgerTable').DataTable({
+                paging: true,
+                searching: true,
+                ordering: true,
+                responsive: true,
+                dom: 'Bfrtip', // Add buttons
+                buttons: [
+                    'copy', 'csv', 'excel', 'pdf', 'print'
+                ]
+            });
+        }); *@
+            $(document).ready(function () {
+                // Load initial data
+                loadLedgerData();
+
+                // Setup search input with debounce
+                let searchTimeout;
+                $('#searchString').on('keyup', function () {
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(function () {
+                        currentPage = 1;
+                        loadLedgerData();
+                    }, 500); // Debounce for 500ms
+                });
+
+                // Setup filter change events
+                $('.filter-select').on('change', function () {
+                    currentPage = 1;
+                    loadLedgerData();
+                });
+
+                // Setup date change events
+                $('.filter-input[type="date"]').on('change', function () {
+                    currentPage = 1;
+                    loadLedgerData();
+                });
+
+
+                // Handle delete confirmation
+                $('#confirmDeleteBtn').on('click', function () {
+                    if (deleteId) {
+                        deleteLedgerEntry(deleteId);
+                    }
+                });
+
+                // Handle member selection change
+                $(document).on('change', '#MemberId', function () {
+                    var memberId = $(this).val();
+                    if (memberId) {
+                        // Load member details and set member code
+                        $.ajax({
+                            url: '@Url.Action("GetMemberDetails", "Members")',
+                            type: 'GET',
+                            data: { id: memberId },
+                            success: function (response) {
+                                if (response.success) {
+                                    $('#MemberCode').val(response.memberCode);
+                                    $('#MemberName').val(response.memberName);
+                                }
+                            }
+                        });
+                    }
+                });
+            });
+
+        function loadLedgerData() {
+            // Show loading spinner
+            $('#loadingSpinner').show();
+            $('#ledgerTableContainer').hide();
+
+            // Prepare filter data
+            const filterData = {
+                searchString: $('#searchString').val(),
+                memberId: $('#memberId').val(),
+                fromDate: $('#fromDate').val(),
+                toDate: $('#toDate').val(),
+                page: currentPage
+            };
+
+            // Make AJAX request
+            $.ajax({
+                url: '@Url.Action("GetLedgerData", "Ledger")',
+                type: 'GET',
+                data: filterData,
+                success: function (response) {
+                    // Update table
+                    $('#ledgerTableContainer').html(response.tableHtml);
+
+                    $('#ledgerTable').DataTable({
+                        paging: true,
+                        searching: true,
+                        ordering: true,
+                        responsive: false,
+                            @* dom: 'Bfrtip',
+                        buttons: [
+                            'copy', 'csv', 'excel', 'pdf', 'print'
+                        ] *@
+                        });
+
+            // Update summary
+            updateSummary(response.summary);
+
+            // Update pagination info
+            totalPages = response.totalPages;
+            currentPage = response.currentPage;
+            $('#recordCount').text('(' + response.totalRecords + ' total records)');
+
+            // Hide loading spinner
+            $('#loadingSpinner').hide();
+            $('#ledgerTableContainer').show();
+        },
+        error: function (xhr, status, error) {
+            console.error('Error loading data:', error);
+            $('#loadingSpinner').hide();
+            $('#ledgerTableContainer').html('<div class="alert alert-danger">Error loading ledger data. Please try again.</div>').show();
+        }
+                });
+            }
+
+        function updateSummary(summary) {
+            if (summary) {
+                const summaryHtml = `
+                                        <div class="col-md-3 text-center mb-3">
+                                            <h6 class="text-success">Total Credit</h6>
+                                            <h4 class="fw-bold text-success">₹${formatNumber(summary.totalCredit)}</h4>
+                                            @* <i class="fas fa-arrow-up fa-lg text-success opacity-75"></i> *@
+                                        </div>
+                                        <div class="col-md-3 text-center mb-3">
+                                            <h6 class="text-danger">Total Debit</h6>
+                                            <h4 class="fw-bold text-danger">₹${formatNumber(summary.totalDebit)}</h4>
+                                            @* <i class="fas fa-arrow-down fa-lg text-danger opacity-75"></i> *@
+                                        </div>
+                                        <div class="col-md-3 text-center mb-3">
+                                            <h6 class="text-info">Net Balance</h6>
+                                            <h4 class="fw-bold text-info">₹${formatNumber(summary.netBalance)}</h4>
+                                            @* <i class="fas fa-balance-scale fa-lg text-info opacity-75"></i> *@
+                                        </div>
+                                        <div class="col-md-3 text-center mb-3">
+                                            <h6 class="text-warning">Transactions</h6>
+                                            <h4 class="fw-bold text-warning">${summary.transactionCount}</h4>
+                                            @* <i class="fas fa-list fa-lg text-warning opacity-75"></i> *@
+                                        </div>
+                                    `;
+                $('#summaryPanel').html(summaryHtml);
+
+            }
+        }
+
+        function formatNumber(num) {
+            return parseFloat(num).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function applyFilters() {
+            currentPage = 1;
+            loadLedgerData();
+        }
+
+        function resetFilters() {
+            $('#filterForm')[0].reset();
+            currentPage = 1;
+            loadLedgerData();
+        }
+
+        function changePage(page) {
+            if (page >= 1 && page <= totalPages) {
+                currentPage = page;
+                loadLedgerData();
+            }
+        }
+
+// Updated JavaScript functions for better modal handling
+
+function createEntry() {
+    $.ajax({
+        url: '@Url.Action("Create", "Ledger")',
+        type: 'GET',
+        success: function (response) {
+            $('#ledgerModalLabel').text('Create New Ledger Entry');
+            $('#ledgerModalBody').html(response);
+            $('#ledgerModal').modal('show');
+        },
+        error: function () {
+            showAlert('Error loading create form', 'danger');
+        }
+    });
+}
+
+function editEntry(id) {
+    // Show loading in modal
+    $('#ledgerModalLabel').text('Edit Ledger Entry');
+    $('#ledgerModalBody').html('<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x"></i><br>Loading...</div>');
+    $('#ledgerModal').modal('show');
+
+    $.ajax({
+        url: '@Url.Action("Edit", "Ledger")/' + id,
+        type: 'GET',
+        success: function (response) {
+            if (typeof response === 'string') {
+                $('#ledgerModalBody').html(response);
+            } else if (response.success === false) {
+                $('#ledgerModal').modal('hide');
+                showAlert(response.message, 'warning');
+            }
+        },
+        error: function (xhr, status, error) {
+            $('#ledgerModal').modal('hide');
+            showAlert('Error loading edit form: ' + error, 'danger');
+        }
+    });
+}
+
+function viewDetails(id) {
+    // Show loading in modal
+    $('#detailsModalBody').html('<div class="text-center py-4"><i class="fas fa-spinner fa-spin fa-2x"></i><br>Loading details...</div>');
+    $('#detailsModal').modal('show');
+
+    $.ajax({
+        url: '@Url.Action("Details", "Ledger")/' + id,
+        type: 'GET',
+        success: function (response) {
+            $('#detailsModalBody').html(response);
+        },
+        error: function (xhr, status, error) {
+            $('#detailsModal').modal('hide');
+            showAlert('Error loading details: ' + error, 'danger');
+        }
+    });
+}
+
+function confirmDelete(id) {
+    deleteId = id;
+    $('#deleteModal').modal('show');
+}
+
+function deleteLedgerEntry(id) {
+    const deleteBtn = $('#confirmDeleteBtn');
+    const originalText = deleteBtn.html();
+    deleteBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Deleting...');
+
+    $.ajax({
+        url: '@Url.Action("Delete", "Ledger")/' + id,
+        type: 'POST',
+        data: {
+            __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
+        },
+        success: function (response) {
+            $('#deleteModal').modal('hide');
+            if (response.success) {
+                showAlert(response.message, 'success');
+                loadLedgerData();
+            } else {
+                showAlert(response.message || 'Error deleting ledger entry', 'danger');
+            }
+        },
+        error: function (xhr, status, error) {
+            $('#deleteModal').modal('hide');
+            showAlert('Error deleting ledger entry: ' + error, 'danger');
+        },
+        complete: function() {
+            deleteBtn.prop('disabled', false).html(originalText);
+        }
+    });
+}
+
+// Enhanced alert function with better styling
+function showAlert(message, type) {
+    // Map bootstrap 5 classes to bootstrap 4 if needed
+    const typeMap = {
+        'success': 'success',
+        'danger': 'danger', 
+        'warning': 'warning',
+        'info': 'info'
+    };
+    
+    const alertType = typeMap[type] || 'info';
+    
+    const alertHtml = `
+        <div class="alert alert-${alertType} alert-dismissible fade show" role="alert">
+            <i class="fas fa-${getAlertIcon(alertType)}"></i>
+            <strong>${getAlertTitle(alertType)}</strong> ${message}
+            <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+    `;
+
+    // Remove existing alerts
+    $('.alert').remove();
+
+    // Insert alert at the top of the container
+    $('.container-fluid').prepend(alertHtml);
+
+    // Auto-hide after 5 seconds
+    setTimeout(function () {
+        $('.alert').fadeOut(500, function() {
+            $(this).remove();
+        });
+    }, 5000);
+    
+    // Scroll to top to show the alert
+    $('html, body').animate({
+        scrollTop: 0
+    }, 300);
+}
+
+function getAlertIcon(type) {
+    const icons = {
+        'success': 'check-circle',
+        'danger': 'exclamation-triangle',
+        'warning': 'exclamation-circle',
+        'info': 'info-circle'
+    };
+    return icons[type] || 'info-circle';
+}
+
+function getAlertTitle(type) {
+    const titles = {
+        'success': 'Success!',
+        'danger': 'Error!',
+        'warning': 'Warning!',
+        'info': 'Info!'
+    };
+    return titles[type] || 'Info!';
+}
+
+// Enhanced form validation function
+function validateLedgerForm(formData) {
+    const errors = [];
+    
+    // Check if either debit or credit has a value, but not both significant values
+    const debit = parseFloat(formData.get('DebitAmount') || 0);
+    const credit = parseFloat(formData.get('CreditAmount') || 0);
+    
+    if (debit <= 0 && credit <= 0) {
+        errors.push('Either debit or credit amount must be greater than 0');
+    }
+    
+    if (debit > 0 && credit > 0 && Math.abs(debit - credit) > 0.01) {
+        errors.push('When both debit and credit are specified, they should be equal for a balanced entry');
+    }
+    
+    // Validate transaction date
+    const transactionDate = formData.get('TransactionDate');
+    if (!transactionDate) {
+        errors.push('Transaction date is required');
+    } else {
+        const selectedDate = new Date(transactionDate);
+        const today = new Date();
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(today.getDate() - 30);
+        
+        if (selectedDate > today) {
+            errors.push('Transaction date cannot be in the future');
+        }
+        
+        // Warn if date is more than 30 days old
+        if (selectedDate < thirtyDaysAgo) {
+            errors.push('Warning: Transaction date is more than 30 days old');
+        }
+    }
+    
+    // Validate particulars
+    const particulars = formData.get('Particulars');
+    if (!particulars || particulars.trim().length < 3) {
+        errors.push('Particulars must be at least 3 characters long');
+    }
+    
+    return errors;
+}
+
+// Auto-save draft functionality (optional enhancement)
+function setupAutoSave() {
+    let autoSaveTimer;
+    
+    $(document).on('input', '#ledgerModal form input, #ledgerModal form textarea, #ledgerModal form select', function() {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = setTimeout(function() {
+            const formData = $('#ledgerModal form').serializeArray();
+            const draftKey = 'ledger_draft_' + (new Date().toDateString());
+            localStorage.setItem(draftKey, JSON.stringify(formData));
+            
+            // Show small indicator
+            if (!$('.draft-saved-indicator').length) {
+                $('#ledgerModal .modal-header').append('<small class="draft-saved-indicator text-muted ms-2"><i class="fas fa-save"></i> Draft saved</small>');
+                setTimeout(function() {
+                    $('.draft-saved-indicator').fadeOut(function() { $(this).remove(); });
+                }, 2000);
+            }
+        }, 3000); // Save after 3 seconds of inactivity
+    });
+}
+
+// Load draft functionality
+function loadDraft() {
+    const draftKey = 'ledger_draft_' + (new Date().toDateString());
+    const draft = localStorage.getItem(draftKey);
+    
+    if (draft) {
+        try {
+            const formData = JSON.parse(draft);
+            formData.forEach(function(field) {
+                $(`[name="${field.name}"]`).val(field.value);
+            });
+            
+            showAlert('Draft data loaded from today', 'info');
+        } catch (e) {
+            console.error('Error loading draft:', e);
+        }
+    }
+}
+
+// Clear draft
+function clearDraft() {
+    const draftKey = 'ledger_draft_' + (new Date().toDateString());
+    localStorage.removeItem(draftKey);
+}
+
+// Enhanced modal event handlers
+$(document).ready(function() {
+    // Setup auto-save
+    setupAutoSave();
+    
+    // Handle modal shown events
+    $('#ledgerModal').on('shown.bs.modal', function() {
+        // Focus on first input
+        $(this).find('input:not([type="hidden"]):first').focus();
+        
+        // Setup form validation
+        const form = $(this).find('form');
+        if (form.length) {
+            form.find('input[required], textarea[required], select[required]').on('blur', function() {
+                validateField($(this));
+            });
+        }
+    });
+    
+    // Handle modal hidden events
+    $('#ledgerModal').on('hidden.bs.modal', function() {
+        // Clear any validation states
+        $(this).find('.is-invalid, .is-valid').removeClass('is-invalid is-valid');
+        $(this).find('.invalid-feedback, .valid-feedback').remove();
+    });
+    
+    // Enhanced form submission handling
+    $(document).on('submit', '#ledgerModal form', function(e) {
+        e.preventDefault();
+        
+        const form = $(this);
+        const formData = new FormData(this);
+        
+        // Validate form
+        const validationErrors = validateLedgerForm(formData);
+        if (validationErrors.length > 0) {
+            validationErrors.forEach(error => showAlert(error, 'warning'));
+            return;
+        }
+        
+        // Submit form
+        const submitBtn = form.find('button[type="submit"]');
+        const originalText = submitBtn.html();
+        submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Saving...');
+        
+        $.ajax({
+            url: form.attr('action'),
+            type: form.attr('method'),
+            data: form.serialize(),
+            success: function(response) {
+                if (response.success) {
+                    $('#ledgerModal').modal('hide');
+                    showAlert(response.message, 'success');
+                    loadLedgerData();
+                    clearDraft(); // Clear saved draft on successful submission
+                } else {
+                    showAlert(response.message || 'Error saving ledger entry', 'danger');
+                    if (response.errors && response.errors.length > 0) {
+                        response.errors.forEach(error => showAlert(error, 'warning'));
+                    }
+                }
+            },
+            error: function(xhr, status, error) {
+                let errorMessage = 'Error saving ledger entry';
+                if (xhr.responseJSON && xhr.responseJSON.message) {
+                    errorMessage = xhr.responseJSON.message;
+                } else if (xhr.responseText) {
+                    try {
+                        const errorObj = JSON.parse(xhr.responseText);
+                        errorMessage = errorObj.message || errorMessage;
+                    } catch (e) {
+                        errorMessage += ': ' + error;
+                    }
+                }
+                showAlert(errorMessage, 'danger');
+            },
+            complete: function() {
+                submitBtn.prop('disabled', false).html(originalText);
+            }
+        });
+    });
+});
+
+// Field validation helper
+function validateField(field) {
+    const value = field.val();
+    const fieldName = field.attr('name');
+    let isValid = true;
+    let message = '';
+    
+    // Remove previous validation classes
+    field.removeClass('is-invalid is-valid');
+    field.next('.invalid-feedback').remove();
+    
+    // Required field validation
+    if (field.prop('required') && !value.trim()) {
+        isValid = false;
+        message = 'This field is required';
+    }
+    
+    // Specific field validations
+    switch (fieldName) {
+        case 'DebitAmount':
+        case 'CreditAmount':
+            if (value && (isNaN(value) || parseFloat(value) < 0)) {
+                isValid = false;
+                message = 'Amount must be a valid positive number';
+            }
+            break;
+            
+        case 'TransactionDate':
+            if (value) {
+                const selectedDate = new Date(value);
+                const today = new Date();
+                if (selectedDate > today) {
+                    isValid = false;
+                    message = 'Date cannot be in the future';
+                }
+            }
+            break;
+            
+        case 'Particulars':
+            if (value && value.length < 3) {
+                isValid = false;
+                message = 'Particulars must be at least 3 characters long';
+            }
+            break;
+    }
+    
+    // Apply validation state
+    if (!isValid) {
+        field.addClass('is-invalid');
+        field.after(`<div class="invalid-feedback">${message}</div>`);
+    } else if (value.trim()) {
+        field.addClass('is-valid');
+    }
+    
+    return isValid;
+}
+// Helper function to get status badge class
+function getStatusBadgeClass(status) {
+    switch (status) {
+        case 'Pending': return 'bg-warning';
+        case 'BM_Approved': return 'bg-info';
+        case 'DIR_Approved': return 'bg-primary';
+        case 'Disbursed': return 'bg-success';
+        case 'Rejected': return 'bg-danger';
+        case 'Closed_Adjusted': return 'bg-secondary';
+        default: return 'bg-light text-dark';
+    }
+}
+
+// Function to view adjustment summary for a member
+function viewMemberAdjustmentSummary(memberId, fromDate = null, toDate = null) {
+    // Show loading
+    Swal.fire({
+        title: 'Loading...',
+        text: 'Fetching adjustment summary',
+        allowOutsideClick: false,
+        didOpen: () => {
+            Swal.showLoading();
+        }
+    });
+
+    const params = new URLSearchParams({
+        memberId: memberId
+    });
+    
+    if (fromDate) params.append('fromDate', fromDate);
+    if (toDate) params.append('toDate', toDate);
+
+    $.ajax({
+        url: `/Ledger/GetAdjustmentSummary?${params.toString()}`,
+        type: 'GET',
+        dataType: 'json',
+        success: function(data) {
+            Swal.close();
+            if (data.success) {
+                showAdjustmentSummaryModal(data);
+            } else {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: data.message || 'Failed to load adjustment summary'
+                });
+            }
+        },
+        error: function(xhr, status, error) {
+            Swal.close();
+            console.error('Error:', error);
+            Swal.fire({
+                icon: 'error',
+                title: 'Network Error',
+                text: 'Failed to load adjustment summary. Please try again.'
+            });
+        }
+    });
+}
+
+// Function to display adjustment summary modal
+function showAdjustmentSummaryModal(data) {
+    const adjustments = data.adjustments || [];
+    const summary = data.summary;
+
+    let adjustmentsTableHtml = '';
+    if (adjustments.length > 0) {
+        adjustmentsTableHtml = `
+            <div class="table-responsive">
+                <table class="table table-striped table-sm">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Transaction ID</th>
+                            <th>Loan ID</th>
+                            <th>Total Adjustment</th>
+                            <th>Deposit Adj.</th>
+                            <th>Loan Adj.</th>
+                            <th>Created By</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${adjustments.map(adj => `
+                            <tr>
+                                <td>${new Date(adj.transactionDate).toLocaleDateString()}</td>
+                                <td><span class="badge bg-warning">${adj.transactionId}</span></td>
+                                <td>${adj.loanId || '-'}</td>
+                                <td class="text-end fw-bold">₹${adj.totalAdjustment.toLocaleString('en-IN')}</td>
+                                <td class="text-end">₹${((adj.fixAmountAdjustment || 0) + (adj.amanatAdjustment || 0) + (adj.kutumbkoshAdjustment || 0) + (adj.anshpunjiAdjustment || 0)).toLocaleString('en-IN')}</td>
+                                <td class="text-end">₹${((adj.loanToLoanAdjustment || 0) + (adj.interestAdjustment || 0)).toLocaleString('en-IN')}</td>
+                                <td>${adj.createdBy}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            </div>
+        `;
+    } else {
+        adjustmentsTableHtml = '<p class="text-muted text-center">No adjustments found for the selected criteria.</p>';
+    }
+
+    const modalHtml = `
+        <div class="modal fade" id="adjustmentSummaryModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Member Adjustment Summary</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <!-- Summary Cards -->
+                        <div class="row mb-4">
+                            <div class="col-md-3">
+                                <div class="card bg-primary text-white">
+                                    <div class="card-body text-center">
+                                        <h5>${summary.totalAdjustments}</h5>
+                                        <small>Total Adjustments</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card bg-success text-white">
+                                    <div class="card-body text-center">
+                                        <h5>₹${summary.totalAdjustmentAmount.toLocaleString('en-IN')}</h5>
+                                        <small>Total Amount</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card bg-info text-white">
+                                    <div class="card-body text-center">
+                                        <h5>₹${summary.totalDepositAdjustments.toLocaleString('en-IN')}</h5>
+                                        <small>Deposit Adjustments</small>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="card bg-warning text-white">
+                                    <div class="card-body text-center">
+                                        <h5>₹${summary.totalLoanAdjustments.toLocaleString('en-IN')}</h5>
+                                        <small>Loan Adjustments</small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Adjustments Table -->
+                        <h6>Adjustment Details</h6>
+                        ${adjustmentsTableHtml}
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+
+    // Remove existing modal if present
+    $('#adjustmentSummaryModal').remove();
+    
+    // Add modal to body and show
+    $('body').append(modalHtml);
+    const modal = new bootstrap.Modal(document.getElementById('adjustmentSummaryModal'));
+    modal.show();
+    
+    // Clean up when modal is hidden
+    $('#adjustmentSummaryModal').on('hidden.bs.modal', function() {
+        $(this).remove();
+    });
+}
+
+// Enhanced ledger search function with adjustment filter
+function searchLedgerWithAdjustments() {
+    const searchData = {
+        searchString: $('#searchString').val(),
+        memberId: $('#memberFilter').val() || null,
+        fromDate: $('#fromDate').val() || null,
+        toDate: $('#toDate').val() || null,
+        includeAdjustments: $('#includeAdjustments').is(':checked'),
+        adjustmentsOnly: $('#adjustmentsOnly').is(':checked'),
+        page: 1,
+        pageSize: 20
+    };
+
+    loadLedgerData(searchData);
+}
+
+// Function to highlight adjustment entries in the table
+function highlightAdjustmentEntries() {
+    $('#ledgerTable tbody tr').each(function() {
+        const transactionId = $(this).find('td:first .badge').text();
+        if (transactionId.startsWith('LADJ-')) {
+            $(this).addClass('table-warning');
+            $(this).find('td:first').append('<i class="fas fa-balance-scale text-warning ms-2" title="Loan Adjustment"></i>');
+        }
+    });
+}
+
+// Initialize enhanced ledger interface
+$(document).ready(function() {
+    // Add adjustment filters to the search form if they don't exist
+    if (!$('#includeAdjustments').length) {
+        const adjustmentFilters = `
+            <div class="col-md-6">
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="includeAdjustments" checked>
+                    <label class="form-check-label" for="includeAdjustments">
+                        Include Adjustments
+                    </label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" id="adjustmentsOnly">
+                    <label class="form-check-label" for="adjustmentsOnly">
+                        Show Only Adjustments
+                    </label>
+                </div>
+            </div>
+        `;
+        
+        // Add this to your search form row
+        $('.search-filters-row').append(adjustmentFilters);
+    }
+
+    // Auto-highlight adjustment entries after data loads
+    $(document).ajaxComplete(function(event, xhr, settings) {
+        if (settings.url && settings.url.includes('GetLedgerData')) {
+            setTimeout(highlightAdjustmentEntries, 100);
+        }
+    });
+});
+
+    </script>
+}

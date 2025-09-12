@@ -1,0 +1,139 @@
+@model IEnumerable<LMS_WEB_APP.Models.Role>
+
+<div class="container-xxl flex-grow-1 container-p-y">
+  <div class="card">
+    <div class="card-header  d-flex justify-content-between align-items-center border-bottom ">
+      <h4 class="card-title">Role Master</h4>
+      <button type="button" class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#createRoleModal">
+        Create New Role
+      </button>
+    </div>
+    <div class="card-body">
+      <div class="table-responsive">
+        <table id='roleTable' class="display table table-bordered" style="min-width: 845px">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Role Name</th>
+              <th>Created At</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            @foreach (var role in Model)
+            {
+              <tr>
+                <td>@role.Id</td>
+                <td>@role.RoleName</td>
+                <td>@role.CreatedAt.ToString("dd-MM-yyyy")</td>
+                <td>
+                  <a class="btn btn-sm btn-info text-black manage-permissions-btn" asp-controller="RolePermissions"
+                    asp-action="Index" asp-route-roleId="@role.Id">
+                    <i class="fas fa-key"></i>
+                  </a>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="roleForm">
+        <div class="modal-header">
+          <h5 class="modal-title" id="createRoleLabel">Create Role</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="roleName" class="form-label">Role Name</label>
+            <input type="text" class="form-control" id="roleName" name="RoleName" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-success">Save Role</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+@section Scripts {
+  <script>
+    $(document).ready(function () {
+
+      $('#roleTable').DataTable({
+        // DataTable options
+      });
+
+      $('#roleForm').on('submit', function (e) {
+        e.preventDefault();
+
+        $.ajax({
+          type: 'POST',
+          url: '@Url.Action("CreateRole", "Roles")',
+          data: $(this).serialize(),
+          success: function (response) {
+            if (response.success) {
+              alert(response.message);
+              $('#createRoleModal').modal('hide');
+              location.reload(); // or fetch updated list via AJAX
+            } else {
+              alert("Failed: " + response.message);
+            }
+          },
+          error: function () {
+            alert('An error occurred while saving role.');
+          }
+        });
+      });
+
+      $('#subModuleSection').hide();
+
+      $('.manage-permissions-btn').on('click', function () {
+        const roleId = $(this).data('role-id');
+        $('#modalRoleId').val(roleId);
+
+        // Reset state
+        $('#modalModulePermission').val('read');
+        $('#subModuleSection').hide();
+      });
+
+      $('#modalModulePermission').on('change', function () {
+        const permission = $(this).val();
+        const moduleId = $('#modalModuleId').val();
+
+        if (permission === 'write') {
+          // Filter submodules for this module
+          $('#modalSubModuleId option').each(function () {
+            $(this).toggle($(this).data('module-id') == moduleId);
+          });
+          $('#subModuleSection').show();
+        } else {
+          $('#subModuleSection').hide();
+        }
+      });
+
+      $('#modalModuleId').on('change', function () {
+        const moduleId = $(this).val();
+        const currentPermission = $('#modalModulePermission').val();
+
+        if (currentPermission === 'write') {
+          $('#modalSubModuleId option').each(function () {
+            $(this).toggle($(this).data('module-id') == moduleId);
+          });
+          $('#subModuleSection').show();
+        } else {
+          $('#subModuleSection').hide();
+        }
+      });
+    });
+  </script>
+}

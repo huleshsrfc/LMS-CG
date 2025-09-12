@@ -1,0 +1,218 @@
+@model dynamic
+@{
+    ViewBag.Title = "Permission Management";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var roles = ViewBag.Roles;
+    var modules = ViewBag.Modules ;
+    var subModules = ViewBag.SubModules as List<LMS_WEB_APP.Models.SubModule>;
+}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" />
+<div class="container mt-4">
+    <h2>Permission Management</h2>
+    <div class="mb-3">
+        <label for="roleSelect" class="form-label">Select Role:</label>
+        <select id="roleSelect" class="form-select">
+            <option value="">-- Select Role --</option>
+            @foreach (var role in roles)
+            {
+                <option value="@role.Id">@role.RoleName</option>
+            }
+        </select>
+    </div>
+    <div id="permissionMatrix" style="display:none;">
+        <table class="table table-bordered align-middle" id="moduleTable">
+            <thead class="table-light">
+                <tr>
+                    <th>Module</th>
+                    <th>Permission</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var module in modules)
+                {
+                    var moduleSubModules = subModules.Where(sm => sm.ModuleId == module.Id).ToList();
+                <tr data-moduleid="@module.Id">
+                    <td>@module.ModuleName</td>
+                    <td>
+                        <select class="form-select module-permission-select" data-moduleid="@module.Id">
+                            <option value="none">None</option>
+                            <option value="read">Read</option>
+                            <option value="write">Write</option>
+                        </select>
+                    </td>
+                </tr>
+                <tr class="submodule-row" id="submodules-@module.Id" style="display:none;">
+                    <td colspan="2">
+                        <div class="accordion" id="accordion-@module.Id">
+                            <div class="accordion-item">
+                                <h2 class="accordion-header" id="heading-@module.Id">
+                                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-@module.Id" aria-expanded="false" aria-controls="collapse-@module.Id">
+                                        Submodules
+                                    </button>
+                                </h2>
+                                <div id="collapse-@module.Id" class="accordion-collapse collapse" aria-labelledby="heading-@module.Id" data-bs-parent="#accordion-@module.Id">
+                                    <div class="accordion-body">
+                                        <table class="table table-sm">
+                                            <thead>
+                                                <tr><th>SubModule</th><th>Read</th><th>Write</th></tr>
+                                            </thead>
+                                            <tbody>
+                                            @foreach (var sub in moduleSubModules)
+                                            {
+                                                <tr>
+                                                    <td>@sub.SubModuleName</td>
+                                                    <td><input type="checkbox" class="sub-perm-read" data-submoduleid="@sub.Id" data-moduleid="@module.Id" /></td>
+                                                    <td><input type="checkbox" class="sub-perm-write" data-submoduleid="@sub.Id" data-moduleid="@module.Id" /></td>
+                                                </tr>
+                                            }
+                                            </tbody>
+                                        </table>
+                                        <button class="btn btn-primary save-submodules" data-moduleid="@module.Id">Save Submodules</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script>
+    $(function () {
+        var currentRoleId = null;
+        function loadModulePermissions(roleId) {
+            $('.module-permission-select').each(function () {
+                var $select = $(this);
+                var moduleId = $select.data('moduleid');
+                $.ajax({
+                    url: '/Permission/GetRoleModulePermission',
+                    type: 'GET',
+                    data: { roleId: roleId, moduleId: moduleId },
+                    success: function (data) {
+                        if (data.canWrite) {
+                            $select.val('write');
+                            $("#submodules-" + moduleId).show();
+                        } else if (data.canRead) {
+                            $select.val('read');
+                            $("#submodules-" + moduleId).hide();
+                        } else {
+                            $select.val('none');
+                            $("#submodules-" + moduleId).hide();
+                        }
+                        if (data.canWrite) loadSubModulePermissions(roleId, moduleId);
+                    }
+                });
+            });
+        }
+
+        function loadSubModulePermissions(roleId, moduleId) {
+            $("#submodules-" + moduleId + " .sub-perm-read, #submodules-" + moduleId + " .sub-perm-write").each(function () {
+                var $cb = $(this);
+                var subModuleId = $cb.data('submoduleid');
+                $.ajax({
+                    url: '/Permission/GetRoleSubModulePermission',
+                    type: 'GET',
+                    data: { roleId: roleId, subModuleId: subModuleId },
+                    success: function (data) {
+                        if ($cb.hasClass('sub-perm-read')) $cb.prop('checked', data.canRead);
+                        if ($cb.hasClass('sub-perm-write')) $cb.prop('checked', data.canWrite);
+                    }
+                });
+            });
+        }
+
+        $('#roleSelect').change(function () {
+            currentRoleId = $(this).val();
+            if (currentRoleId) {
+                $('#permissionMatrix').show();
+                loadModulePermissions(currentRoleId);
+            } else {
+                $('#permissionMatrix').hide();
+            }
+        });
+
+        // Save module permission on change
+        $(document).on('change', '.module-permission-select', function () {
+            var $select = $(this);
+            var moduleId = $select.data('moduleid');
+            var perm = $select.val();
+            var canRead = perm === 'read' || perm === 'write';
+            var canWrite = perm === 'write';
+            if (!currentRoleId) return;
+            $.ajax({
+                url: '/Permission/SaveRoleModulePermission',
+                type: 'POST',
+                data: {
+                    roleId: currentRoleId,
+                    moduleId: moduleId,
+                    subModuleId: 0,
+                    canRead: canRead,
+                    canWrite: canWrite
+                },
+                success: function (data) {
+                    if (canWrite) {
+                        $("#submodules-" + moduleId).show();
+                        loadSubModulePermissions(currentRoleId, moduleId);
+                    } else {
+                        $("#submodules-" + moduleId).hide();
+                    }
+                }
+            });
+        });
+
+        // Save submodule permissions on button click
+        $(document).on('click', '.save-submodules', function () {
+            var moduleId = $(this).data('moduleid');
+            var updates = [];
+            $("#submodules-" + moduleId + " .sub-perm-read, #submodules-" + moduleId + " .sub-perm-write").each(function () {
+                var $cb = $(this);
+                var subModuleId = $cb.data('submoduleid');
+                var update = updates.find(u => u.subModuleId == subModuleId);
+                if (!update) {
+                    update = { subModuleId: subModuleId, canRead: false, canWrite: false };
+                    updates.push(update);
+                }
+                if ($cb.hasClass('sub-perm-read')) update.canRead = $cb.prop('checked');
+                if ($cb.hasClass('sub-perm-write')) update.canWrite = $cb.prop('checked');
+            });
+            var saveCount = 0;
+            var errors = [];
+            updates.forEach(function (update) {
+                $.ajax({
+                    url: '/Permission/SaveRoleSubModulePermission',
+                    type: 'POST',
+                    data: {
+                        roleId: currentRoleId,
+                        subModuleId: update.subModuleId,
+                        canRead: update.canRead,
+                        canWrite: update.canWrite
+                    },
+                    success: function (data) {
+                        if (!data.success) errors.push(data.message);
+                        saveCount++;
+                        if (saveCount === updates.length) finishSubSave();
+                    },
+                    error: function () {
+                        errors.push('Error saving submodule permission.');
+                        saveCount++;
+                        if (saveCount === updates.length) finishSubSave();
+                    }
+                });
+            });
+            function finishSubSave() {
+                if (errors.length > 0) {
+                    alert('Some errors occurred:\n' + errors.join('\n'));
+                } else {
+                    alert('Submodule permissions saved successfully!');
+                }
+            }
+        });
+    });
+</script>
+<style>
+    .table th, .table td { vertical-align: middle; }
+    .submodule-row { background: #f9f9f9; }
+</style>

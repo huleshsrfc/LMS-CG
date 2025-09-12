@@ -1,0 +1,204 @@
+@{
+    ViewData["Title"] = "User Management";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+<div class="container-xxl flex-grow-1 container-p-y">
+    <!-- DataTable with Buttons -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center border-bottom">
+            <h5 class="mb-0">Users</h5>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target=".bd-example-modal-lg">
+                <i class="fas fa-plus me-2"></i>Add User
+            </button>
+        </div>
+
+        <div class="card-datatable  table-responsive pt-0">
+            <table id="userTable" class="table table-bordered table-responsive">
+                <thead>
+                    <tr>
+                        <th>S No</th>
+                        <th>Name</th>
+                        <th>Phone</th>
+                        <th>Role</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+            </table>
+        </div>
+    </div>
+</div>
+<div class="modal fade bd-example-modal-lg" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add User </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="userForm">
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="name" class="form-label">Name</label>
+                            <input type="text" class="form-control" id="name" name="name" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="email" class="form-label">Email</label>
+                            <input type="email" class="form-control" id="email" name="email" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="phone" class="form-label">Phone</label>
+                            <input type="tel" class="form-control" id="phone" name="phone">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="username" class="form-label">Username</label>
+                            <input type="text" class="form-control" id="username" name="username" required>
+                        </div>
+                        <div class="col-md-12">
+                            <label for="branch" class="form-label">Branch</label>
+                            <select class="multi-value-select form-control" id="branch" name="branch"
+                                multiple="multiple">
+                                @foreach (var branch in ViewBag.Branches)
+                                {
+                                    <option value="@branch.Id">@branch.BranchName</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-md-12">
+                            <label class="form-label d-block">Role</label>
+                            @foreach (var role in ViewBag.Roles)
+                            {
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="radio" name="roleid" id="role_@role.Id"
+                                        value="@role.Id" required>
+                                    <label class="form-check-label" for="role_@role.Id">@role.RoleName</label>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-danger light" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary">Save User</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        $(document).ready(function () {
+            @* $('.multi-value-select').select2({
+                dropdownParent: $('.modal')
+            }); *@
+
+                // Initialize DataTable with error handling and debugging
+                var table = $('#userTable').DataTable({
+                    processing: true,
+                    serverSide: false,
+                    ajax: {
+                        url: '@Url.Action("GetAll", "Users")',
+                        type: 'GET',
+                        dataSrc: function (json) {
+                            // Debug: Log the response to console
+                            console.log('DataTable response:', json);
+
+                            // Handle different response formats
+                            if (Array.isArray(json)) {
+                                return json;
+                            } else if (json.data && Array.isArray(json.data)) {
+                                return json.data;
+                            } else if (json.result && Array.isArray(json.result)) {
+                                return json.result;
+                            }
+
+                            console.error('Unexpected data format:', json);
+                            return [];
+                        },
+                        error: function (xhr, error, code) {
+                            console.error('DataTable AJAX error:', error, code);
+                            console.error('Response:', xhr.responseText);
+                            alert('Error loading data: ' + error);
+                        }
+                    },
+                    columns: [
+                        {
+                            data: 'id',
+                            render: function (data, type, row, meta) {
+                                return meta.row + 1; // Sequential number starting from 1
+                            }
+                        },
+                        {
+                            data: 'name',
+                            defaultContent: 'N/A'
+                        },
+                        {
+                            data: 'phone',
+                            defaultContent: 'N/A'
+                        },
+                        {
+                            data: 'roleName',
+                            defaultContent: 'N/A'
+                        },
+                        {
+                            data: 'id',
+                            orderable: false,
+                            render: function (data) {
+                                return `
+                                     <a href="/UserPermissions?userId=${data}" 
+                                        class="btn btn-sm btn-info text-black">Manage Permissions
+                                     </a>
+                                `;
+                            }
+                        }
+                    ],
+                    order: [[0, 'asc']],
+                    pageLength: 25,
+                    responsive: true,
+                    language: {
+                        emptyTable: "No users found",
+                        loadingRecords: "Loading users...",
+                        processing: "Processing...",
+                        zeroRecords: "No matching users found"
+                    }
+                });
+
+            $('#userForm').on('submit', function (e) {
+                e.preventDefault();
+
+                var formData = $(this).serializeArray();
+
+                // Remove default branch serialization
+                formData = formData.filter(function (item) {
+                    return item.name !== 'branch';
+                });
+
+                // Add comma-separated branches manually
+                var branches = $('#branch').val();
+                if (branches && branches.length > 0) {
+                    formData.push({ name: 'Branch', value: branches.join(',') });
+                }
+
+                $.ajax({
+                    type: 'POST',
+                    url: '@Url.Action("CreateUser", "Users")',
+                    data: formData,
+                    success: function (response) {
+                        alert(response.message);
+                        $('#userForm')[0].reset();
+                        $('.bd-example-modal-lg').modal('hide');
+
+                        // Reload the DataTable to show the new user
+                        table.ajax.reload();
+                    },
+                    error: function (xhr, status, error) {
+                        console.error('Form submission error:', error);
+                        console.error('Response:', xhr.responseText);
+                        alert('Error occurred while saving user: ' + error);
+                    }
+                });
+            });
+        });
+    </script>
+}

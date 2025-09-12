@@ -1,0 +1,94 @@
+@model IEnumerable<LMS_WEB_APP.Models.Module>
+
+
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card">
+      
+      <div class="card-header d-flex justify-content-between align-items-center border-bottom">
+        <h4 class="card-title mb-0">Modules</h4>
+        <button type="button" class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#createModuleModal">
+            Create New Module
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table id='moduleTable' class="display table table-bordered"  style="min-width: 845px">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Module Name</th>
+                <th>Created At</th>
+              </tr>
+            </thead>
+            <tbody>
+              @foreach (var module in Model)
+              {
+                <tr>
+                  <td>@module.Id</td>
+                  <td>@module.ModuleName</td>
+                  <td>@module.CreatedAt.ToString("dd-MM-yyyy")</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+<div class="modal fade" id="createModuleModal" tabindex="-1" aria-labelledby="createModuleLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="moduleForm">
+        <div class="modal-header">
+          <h5 class="modal-title" id="createModuleLabel">Create Module</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label for="moduleName" class="form-label">Module Name</label>
+            <input type="text" class="form-control" id="moduleName" name="ModuleName" required />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-success">Save Module</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+@section Scripts {
+  <script>
+    $(document).ready(function () {
+
+       $('#moduleTable').DataTable({
+          // DataTable options
+      });
+      
+      $('#moduleForm').on('submit', function (e) {
+        e.preventDefault();
+
+        $.ajax({
+          type: 'POST',
+          url: '@Url.Action("CreateModule", "Modules")',
+          data: $(this).serialize(),
+          success: function (response) {
+            if (response.success) {
+              alert(response.message);
+              $('#createModuleModal').modal('hide');
+              location.reload(); // or fetch updated list via AJAX
+            } else {
+              alert("Failed: " + response.message);
+            }
+          },
+          error: function () {
+            alert('An error occurred while saving module.');
+          }
+        });
+      });
+    });
+  </script>
+}

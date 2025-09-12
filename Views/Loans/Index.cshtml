@@ -1,0 +1,2188 @@
+@model IEnumerable<LMS_WEB_APP.Models.LoanDetails>
+
+<!-- Success/Error Messages -->
+@if (TempData["Success"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        <strong>Success!</strong> @TempData["Success"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <strong>Error!</strong> @TempData["Error"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+<div class="container-xxl flex-grow-1 container-p-y">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center border-bottom">
+            <h4 class="card-title mb-0">Loan Management</h4>
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createLoanModal">
+                <i class="fas fa-plus me-2"></i>Create New Loan
+            </button>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table id='loanTable' class="display table table-bordered nowrap" style="min-width: 1200px">
+                    <thead>
+                        <tr>
+                            <th data-orderable="false">#</th>
+                            <th>Loan ID</th>
+                            <th>Member Name</th>
+                            <th>Loan Type</th>
+                            <th>Requested Amount</th>
+                            <th>Payable Amount</th>
+                            <th>Adjustment</th>
+                            <th>Tenure (Months)</th>
+                            <th>Current Status</th>
+                            <th data-orderable="false" data-searchable="false">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model != null && Model.Any())
+                        {
+                            int counter = 1;
+                            @foreach (var loan in Model)
+                            {
+                                <tr data-loan-id="@loan.Id">
+                                    <td>@counter</td>
+                                    <td>
+                                        <div class="d-flex flex-column">
+                                            <strong>@loan.LoanRequestId</strong>
+                                            @if (loan.HasAdjustment)
+                                            {
+                                                <small class="text-info">
+                                                    <i class="fas fa-balance-scale me-1"></i>Adjusted
+                                                </small>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td>@(loan.Member?.Name ?? "N/A")</td>
+                                    <td>@loan.LoanType</td>
+                                    <td data-order="@loan.LoanAmount">
+                                        <div class="text-center">
+                                            <div class="fw-bold text-primary">₹@loan.LoanAmount.ToString("N2")</div>
+                                            @* <small class="text-muted">Requested</small> *@
+                                        </div>
+                                    </td>
+                                    <td data-order="@loan.NetPayableAmount">
+                                        <div class="text-center">
+                                            <div class="fw-bold text-success">₹@loan.NetPayableAmount.ToString("N2")</div>
+                                            @* <small class="text-muted">Payable</small> *@
+                                            @* @if (loan.HasAdjustment)
+                                            {
+                                                <div class="small text-info">
+                                                    <i class="fas fa-arrow-down me-1"></i>@loan.CalculateAdjustmentPercentage()% saved
+                                                </div>
+                                            } *@
+                                        </div>
+                                    </td>
+                                    <td>
+                                        @if (loan.HasAdjustment)
+                                        {
+                                            <div class="text-center">
+                                                <div class="badge bg-success mb-1">₹@loan.TotalSavingsFromAdjustment.ToString("N2")</div>
+                                                <div class="small text-success">
+                                                    <i class="fas fa-check-circle me-1"></i>Adjusted
+                                                </div>
+                                                @if (loan.LoanAdjustmentId.HasValue)
+                                                {
+                                                    <div class="small text-muted">
+                                                        ID: #@loan.LoanAdjustmentId
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="text-center">
+                                                <span class="badge bg-light text-dark">No Adjustment</span>
+                                            </div>
+                                        }
+                                    </td>
+                                    <td>@loan.TenureMonths</td>
+                                    <td>
+                                        @switch (loan.CurrentStatus)
+                                        {
+                                            case "Pending":
+                                                <span class="badge bg-warning">Pending</span>
+                                                break;
+                                            case "BM_Approved":
+                                                <span class="badge bg-info">BM Approved</span>
+                                                break;
+                                            case "DIR_Approved":
+                                                <span class="badge bg-primary">DIR Approved</span>
+                                                break;
+                                            case "Disbursed":
+                                                <span class="badge bg-success">Disbursed</span>
+                                                break;
+                                            case "Rejected":
+                                                <span class="badge bg-danger">Rejected</span>
+                                                break;
+                                            case "Closed_Adjusted":
+                                                <span class="badge bg-secondary">Closed (Adjusted)</span>
+                                                break;
+                                        }
+                                    </td>
+                                    <td>
+                                        <div class="btn-group" role="group">
+                                            <!-- View Button -->
+                                            <button type="button" class="btn btn-sm btn-info" onclick="viewLoan('@loan.Id')" title="View Details">
+                                                <i class="fas fa-eye"></i>
+                                            </button>
+                                            
+                                            <!-- Edit Button (only for Pending status) -->
+                                            @if (loan.CurrentStatus == "Pending")
+                                            {
+                                                <button type="button" class="btn btn-sm btn-primary" onclick="editLoan(@loan.Id)" title="Edit">
+                                                    <i class="fas fa-edit"></i>
+                                                </button>
+                                            }
+                                            
+                                            <!-- Loan Adjustment Button -->
+                                            @if (!loan.HasAdjustment)
+                                            {
+                                                <button type="button" class="btn btn-sm btn-warning" 
+                                                        onclick="openLoanAdjustmentModalForExisting(@loan.Id, @loan.MemberId, @loan.LoanAmount)" 
+                                                        title="Loan Adjustment">
+                                                    <i class="fas fa-balance-scale"></i>
+                                                </button>
+                                            }
+                                            else
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-info" 
+                                                        onclick="viewAdjustmentDetails(@loan.Id)" 
+                                                        title="View Adjustment Details">
+                                                    <i class="fas fa-info-circle"></i>
+                                                </button>
+                                            }
+                                            
+                                            <!-- Branch Manager Approval Buttons -->
+                                            @if (loan.BranchManagerStatus == "Pending")
+                                            {
+                                                <button type="button" class="btn btn-sm btn-success" onclick="approveReject(@loan.Id, 'BM', 'Approve')" title="Approve">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-danger" onclick="approveReject(@loan.Id, 'BM', 'Reject')" title="Reject">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            }
+                                            
+                                            <!-- Super Admin Approval Buttons -->
+                                            @if (loan.SuperAdminStatus == "Pending" && loan.BranchManagerStatus == "Approved")
+                                            {
+                                                <button type="button" class="btn btn-sm btn-success" onclick="approveReject(@loan.Id, 'SA', 'Approve')" title="Approve">
+                                                    <i class="fas fa-check"></i>
+                                                </button>
+                                                <button type="button" class="btn btn-sm btn-danger" onclick="approveReject(@loan.Id, 'SA', 'Reject')" title="Reject">
+                                                    <i class="fas fa-times"></i>
+                                                </button>
+                                            }
+                                            
+                                            <!-- Disbursement Button -->
+                                            @if (loan.DisbursementStatus == "Pending" && loan.SuperAdminStatus == "Approved")
+                                            {
+                                                <button type="button" class="btn btn-sm btn-warning" onclick="disburseLoan(@loan.Id)" title="Disburse">
+                                                    <i class="fas fa-money-bill"></i>
+                                                </button>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                                counter++;
+                            }
+                        }
+                        else
+                        {
+                            <tr>
+                                <td colspan="10" class="text-center text-muted py-4">
+                                    <i class="fas fa-file-invoice-dollar fa-2x mb-2 d-block"></i>
+                                    No loans found
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Adjustment Details Modal -->
+<div class="modal fade" id="adjustmentDetailsModal" tabindex="-1" role="dialog" aria-labelledby="adjustmentDetailsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="adjustmentDetailsModalLabel">Loan Adjustment Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="adjustmentDetailsContent">
+                    <!-- Adjustment details will be loaded here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times"></i> Close
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Enhanced Create Loan Modal -->
+<div class="modal fade" id="createLoanModal" tabindex="-1" role="dialog" aria-labelledby="createLoanModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="createLoanModalLabel">Create New Loan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="createLoanForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <!-- Member Selection Row -->
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="mb-3">
+                                    <label for="memberId" class="form-label">Select Member <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="memberId" name="MemberId" required onchange="loadMemberDetails()">
+                                        <option value="">Select Member</option>
+                                        @if (ViewBag.Members != null)
+                                        {
+                                            @foreach (var member in ViewBag.Members)
+                                            {
+                                                <option value="@member.Id">@member.Name (@member.MemberCode)</option>
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <!-- Member Deposit Summary Card -->
+                                <div class="card bg-light border-info" id="memberSummaryCard" style="display: none;">
+                                    <div class="card-body">
+                                        <h6 class="card-title text-info">Member Deposit Summary</h6>
+                                        <div class="row text-center">
+                                            <div class="col-12">
+                                                <small class="text-muted">Total Deposit:</small>
+                                                <div class="h5 text-primary mb-1" id="memberTotalDeposit">₹0.00</div>
+                                            </div>
+                                            <div class="col-12">
+                                                <small class="text-success">Max Eligible Loan:</small>
+                                                <div class="h6 text-success mb-0" id="maxEligibleLoan">₹0.00</div>
+                                            </div>
+                                        </div>
+                                        <hr class="my-2">
+                                        <div class="row small">
+                                            <div class="col-6">
+                                                <div>Anshpunji: <span id="anshpunji">₹0</span></div>
+                                                <div>Kutumbkosh: <span id="kutumbkosh">₹0</span></div>
+                                            </div>
+                                            <div class="col-6">
+                                                <div>Amanat: <span id="amanat">₹0</span></div>
+                                                <div>Fix Amount: <span id="fixAmount">₹0</span></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Continue with rest of the form content as before -->
+                        <!-- ... (existing form fields remain the same) ... -->
+
+                         <!-- Loan Type and Amount Row -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="loanType" class="form-label">Loan Type <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="loanType" name="LoanType" required onchange="handleLoanTypeChange()">
+                                        <option value="">Select Loan Type</option>
+                                        <option value="Regular">Regular Loan</option>
+                                        <option value="Emergency">Emergency Loan</option>
+                                        <option value="Special">Special Loan</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="loanAmount" class="form-label">Loan Amount (₹) <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="loanAmount" name="LoanAmount" step="0.01" min="1000" max="10000000" required onchange="validateLoanAmount(); calculateEMI()">
+                                    <div class="invalid-feedback" id="loanAmountError"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Guarantors Section (Hidden by default) -->
+                        <div id="guarantorSection" style="display: none;">
+                            <div class="card border-warning mb-3">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0 text-warning">Guarantor Information Required</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="guarantor1" class="form-label">First Guarantor <span class="text-danger">*</span></label>
+                                                <select class="form-select" id="guarantor1" name="Guarantor1" onchange="validateGuarantors()">
+                                                    <option value="">Select First Guarantor</option>
+                                                    @if (ViewBag.Members != null)
+                                                    {
+                                                        @foreach (var member in ViewBag.Members)
+                                                        {
+                                                            <option value="@member.Id">@member.Name (@member.MemberCode)</option>
+                                                        }
+                                                    }
+                                                </select>
+                                                <div class="invalid-feedback" id="guarantor1Error"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <div class="mb-3">
+                                                <label for="guarantor2" class="form-label">Second Guarantor <span class="text-danger">*</span></label>
+                                                <select class="form-select" id="guarantor2" name="Guarantor2" onchange="validateGuarantors()">
+                                                    <option value="">Select Second Guarantor</option>
+                                                    @if (ViewBag.Members != null)
+                                                    {
+                                                        @foreach (var member in ViewBag.Members)
+                                                        {
+                                                            <option value="@member.Id">@member.Name (@member.MemberCode)</option>
+                                                        }
+                                                    }
+                                                </select>
+                                                <div class="invalid-feedback" id="guarantor2Error"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Interest Rate and Tenure -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="interestRate" class="form-label">Interest Rate (%) <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="interestRate" name="InterestRate" step="0.01" min="1" max="50" required onchange="calculateEMI()">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="tenureMonths" class="form-label">Tenure (Months) <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="tenureMonths" name="TenureMonths" min="6" max="240" required onchange="calculateEMI()">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- EMI and Loan Date -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="emi" class="form-label">EMI (₹)</label>
+                                    <input type="number" class="form-control" id="emi" name="EMI" step="0.01" readonly>
+                                    <small class="text-muted">EMI will be calculated automatically</small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="loanDate" class="form-label">Loan Application Date <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" id="loanDate" name="LoanDate" required>
+                                </div>
+                            </div>
+                        </div>                        
+                        <!-- Enhanced Loan Summary Card -->
+                        <div class="card bg-light mt-3">
+                            <div class="card-body">
+                                <h6 class="card-title">Loan Summary</h6>
+                                <div class="row">
+                                    <div class="col-md-3">
+                                        <small class="text-muted">Requested Amount:</small>
+                                        <div id="summaryPrincipal">₹0.00</div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <small class="text-muted">Total Interest:</small>
+                                        <div id="summaryInterest">₹0.00</div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <small class="text-muted">Total Amount:</small>
+                                        <div id="summaryTotal">₹0.00</div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <small class="text-success">After Adjustment:</small>
+                                        <div id="summaryPayable" class="text-success fw-bold">Will be calculated</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Close
+                    </button>
+                    <button type="submit" class="btn btn-primary" id="createLoanBtn">
+                        <i class="fas fa-save"></i> Create Loan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<!-- ENHANCED LOAN ADJUSTMENT MODAL - Based on PHP code -->
+<div class="modal fade" id="loanAdjustmentModal" tabindex="-1" role="dialog" aria-labelledby="loanAdjustmentModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="loanAdjustmentModalLabel"><b>LOAN ADJUSTMENT</b></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="loanAdjustmentForm">
+                    @Html.AntiForgeryToken()
+                    
+                    <!-- Hidden Fields -->
+                    <input type="hidden" id="adjustmentLoanId" name="LoanId">
+                    <input type="hidden" id="adjustmentMemberId" name="MemberId">
+                    <input type="hidden" id="totalBalAmount" name="TotalBalanceAmount">
+                    <input type="hidden" id="totalInterest" name="TotalInterest">
+                    <input type="hidden" id="loanAdjustmentData" name="LoanAdjustmentData">
+
+                    <!-- Approved Loan Amount -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="approvedLoanAmount" class="form-label">Approved Loan Amount <span class="text-danger">*</span>:</label>
+                            <input id="approvedLoanAmount" name="ApprovedLoanAmount" type="text" class="form-control" readonly required>
+                        </div>
+                    </div>
+
+                    <!-- Active Loans for Adjustment -->
+                    <div id="activeLoansSection">
+                        <!-- Dynamic content will be loaded here -->
+                    </div>
+
+                    <!-- Member Deposit Adjustments -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="adjustFixAmount" class="form-label">FIX AMOUNT <span class="text-danger">*</span>:</label>
+                            <input id="adjustFixAmount" name="FixAmount" type="number" step="0.01" min="0" class="form-control" placeholder="Enter fix Amount" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="adjustAmanat" class="form-label">AMANAT/अमानत <span class="text-danger">*</span>:</label>
+                            <input id="adjustAmanat" name="Amanat" type="number" step="0.01" min="0" class="form-control" placeholder="Enter amanat Amount" required>
+                        </div>
+                    </div>
+
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="adjustAnshpunji" class="form-label">ANSHPUNJI/अंशपुंजी <span class="text-danger">*</span>:</label>
+                            <input id="adjustAnshpunji" name="Anshpunji" type="number" step="0.01" min="0" class="form-control" placeholder="Enter Anshpunji Amount" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="adjustKutumbkosh" class="form-label">KUTUMBKOSH/कुटुंबकोश <span class="text-danger">*</span>:</label>
+                            <input id="adjustKutumbkosh" name="Kutumbkosh" type="number" step="0.01" min="0" class="form-control" placeholder="Enter Kutumbkosh Amount" required>
+                        </div>
+                    </div>
+
+                    <!-- Calculation Results -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="totalAdjustmentAmount" class="form-label">Adjustment Amount <span class="text-danger">*</span>:</label>
+                            <input id="totalAdjustmentAmount" name="TotalAdjustmentAmount" type="text" class="form-control" readonly required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="payableAmount" class="form-label">Payable Amount <span class="text-danger">*</span>:</label>
+                            <input id="payableAmount" name="PayableAmount" type="text" class="form-control" readonly required>
+                        </div>
+                    </div>
+
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <label for="adjustmentPaymentDate" class="form-label">Payment Date <span class="text-danger">*</span>:</label>
+                            <input id="adjustmentPaymentDate" name="PaymentDate" type="date" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="adjustmentRemark" class="form-label">Remark:</label>
+                            <textarea name="Remark" id="adjustmentRemark" rows="3" class="form-control" placeholder="Your Remark"></textarea>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times"></i> Cancel
+                </button>
+                <button type="button" class="btn btn-primary" onclick="submitLoanAdjustment()">
+                    <i class="fas fa-check"></i> Submit Adjustment
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- Include existing modals (Edit, View, Approval, Disbursement) here... -->
+<!-- Edit Loan Modal -->
+<div class="modal fade" id="editLoanModal" tabindex="-1" role="dialog" aria-labelledby="editLoanModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editLoanModalLabel">Edit Loan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form asp-action="Update" method="post" id="editLoanForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="editLoanId" name="Id">
+                <div class="modal-body">
+                    <div class="container-fluid">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editMemberId" class="form-label">Select Member <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="editMemberId" name="MemberId" required>
+                                        <option value="">Select Member</option>
+                                        @if (ViewBag.Members != null)
+                                        {
+                                            @foreach (var member in ViewBag.Members)
+                                            {
+                                                <option value="@member.Id">@member.Name (@member.MemberCode)</option>
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editLoanType" class="form-label">Loan Type <span class="text-danger">*</span></label>
+                                    <select class="form-select" id="editLoanType" name="LoanType" required>
+                                        <option value="">Select Loan Type</option>
+                                        <option value="Personal Loan">Personal Loan</option>
+                                        <option value="Home Loan">Home Loan</option>
+                                        <option value="Vehicle Loan">Vehicle Loan</option>
+                                        <option value="Business Loan">Business Loan</option>
+                                        <option value="Education Loan">Education Loan</option>
+                                        <option value="Gold Loan">Gold Loan</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editLoanAmount" class="form-label">Loan Amount (₹) <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="editLoanAmount" name="LoanAmount" step="0.01" min="1000" max="10000000" required onchange="calculateEditEMI()">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editTenureMonths" class="form-label">Tenure (Months) <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="editTenureMonths" name="TenureMonths" step="0.01" required onchange="calculateEditEMI()">
+                                </div>
+                            </div>
+                            
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editInterestRate" class="form-label">Interest Rate (%) <span class="text-danger">*</span></label>
+                                    <input type="number" class="form-control" id="editInterestRate" name="InterestRate" step="0.01" min="1" max="50" required onchange="calculateEditEMI()">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editEmi" class="form-label">EMI (₹)</label>
+                                    <input type="number" class="form-control" id="editEmi" name="EMI" step="0.01" readonly>
+                                    <small class="text-muted">EMI will be calculated automatically</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="editLoanDate" class="form-label">Loan Application Date <span class="text-danger">*</span></label>
+                                    <input type="date" class="form-control" id="editLoanDate" name="LoanDate" required>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Edit Loan Summary Card -->
+                        <div class="card bg-light mt-3">
+                            <div class="card-body">
+                                <h6 class="card-title">Loan Summary</h6>
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <small class="text-muted">Principal Amount:</small>
+                                        <div id="editSummaryPrincipal">₹0.00</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <small class="text-muted">Total Interest:</small>
+                                        <div id="editSummaryInterest">₹0.00</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <small class="text-muted">Total Amount:</small>
+                                        <div id="editSummaryTotal">₹0.00</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Close
+                    </button>
+                    <button type="submit" class="btn btn-success">
+                        <i class="fas fa-save"></i> Update Loan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- View Loan Modal -->
+<div class="modal fade" id="viewLoanModal" tabindex="-1" aria-labelledby="viewLoanModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="viewLoanModalLabel">Loan Details & Approval Workflow</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="loanDetails">
+                    <!-- Loan details will be loaded here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Approval/Rejection Modal -->
+<div class="modal fade" id="approvalModal" tabindex="-1" aria-labelledby="approvalModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="approvalModalLabel">Loan Approval</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="approvalForm">
+                @Html.AntiForgeryToken()
+                <div class="modal-body">
+                    <input type="hidden" id="approvalLoanId" name="loanId">
+                    <input type="hidden" id="approvalType" name="approvalType">
+                    <input type="hidden" id="approvalAction" name="action">
+
+                    <div class="mb-3">
+                        <label for="remarks" class="form-label">Remarks</label>
+                        <textarea class="form-control" id="remarks" name="remarks" rows="3" placeholder="Enter your remarks (optional)"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="approvalSubmitBtn">Submit</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Disbursement Modal -->
+<div class="modal fade" id="disburseLoanModal" tabindex="-1" aria-labelledby="disburseLoanModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="disburseLoanModalLabel">Disburse Loan</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="disburseLoanForm">
+                @* <input type="hidden" name="__RequestVerificationToken" value="@Html.AntiForgeryToken() *@
+
+                <input type="hidden" id="disburseLoanId" name="loanId">
+                
+                <div class="modal-body">
+                    <!-- Loan Summary Section -->
+                    <div class="card mb-4 bg-light">
+                        <div class="card-header">
+                            <h6 class="mb-0">Loan Summary</h6>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <p><strong>Member Name:</strong> <span id="disburseMemberName">-</span></p>
+                                    <p><strong>Loan Type:</strong> <span id="disburseLoanType">-</span></p>
+                                    <p><strong>Loan Request ID:</strong> <span id="disburseLoanRequestId">-</span></p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p><strong>Principal Amount:</strong> <span id="disbursePrincipalAmount" class="text-primary fw-bold">₹0.00</span></p>
+                                    <p><strong>Interest Rate:</strong> <span id="disburseInterestRate">-</span>%</p>
+                                    <p><strong>Tenure:</strong> <span id="disburseTenure">-</span> months</p>
+                                </div>
+                            </div>
+                            <hr>
+                            <div class="text-center">
+                                <h5 class="text-success mb-0">
+                                    <strong>Total Payable Amount: <span id="disbursePayableAmount">₹0.00</span></strong>
+                                </h5>
+                                <small class="text-muted">Principal + Interest over loan tenure</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Disbursement Details Section -->
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="bankName" class="form-label">Bank Name <span class="text-danger">*</span></label>
+                                <select class="form-select" id="bankName" name="bankName" required>
+                                    <option value="">Select Bank</option>
+                                    <option value="State Bank of India">State Bank of India</option>
+                                    <option value="HDFC Bank">HDFC Bank</option>
+                                    <option value="ICICI Bank">ICICI Bank</option>
+                                    <option value="Axis Bank">Axis Bank</option>
+                                    <option value="Bank of Baroda">Bank of Baroda</option>
+                                    <option value="Punjab National Bank">Punjab National Bank</option>
+                                    <option value="Canara Bank">Canara Bank</option>
+                                    <option value="Union Bank of India">Union Bank of India</option>
+                                    <option value="Bank of India">Bank of India</option>
+                                    <option value="Indian Bank">Indian Bank</option>
+                                    <option value="Central Bank of India">Central Bank of India</option>
+                                    <option value="Indian Overseas Bank">Indian Overseas Bank</option>
+                                    <option value="UCO Bank">UCO Bank</option>
+                                    <option value="Bank of Maharashtra">Bank of Maharashtra</option>
+                                    <option value="Punjab & Sind Bank">Punjab & Sind Bank</option>
+                                    <option value="Kotak Mahindra Bank">Kotak Mahindra Bank</option>
+                                    <option value="IndusInd Bank">IndusInd Bank</option>
+                                    <option value="YES Bank">YES Bank</option>
+                                    <option value="IDFC FIRST Bank">IDFC FIRST Bank</option>
+                                    <option value="Federal Bank">Federal Bank</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="customBankName" class="form-label">Custom Bank Name</label>
+                                <input type="text" class="form-control" id="customBankName" name="customBankName" 
+                                       placeholder="Enter bank name if 'Other' selected" style="display: none;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="paymentType" class="form-label">Payment Type <span class="text-danger">*</span></label>
+                                <select class="form-select" id="paymentType" name="paymentType" required>
+                                    <option value="">Select Payment Type</option>
+                                    <option value="Bank Transfer">Bank Transfer</option>
+                                    <option value="NEFT">NEFT</option>
+                                    <option value="RTGS">RTGS</option>
+                                    <option value="IMPS">IMPS</option>
+                                    <option value="UPI">UPI</option>
+                                    <option value="Cheque">Cheque</option>
+                                    <option value="Cash">Cash</option>
+                                    <option value="Demand Draft">Demand Draft</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="paymentDate" class="form-label">Payment Date <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="paymentDate" name="paymentDate" required>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Additional Payment Details -->
+                    <div id="additionalPaymentDetails" style="display: none;">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="transactionReference" class="form-label">Transaction Reference</label>
+                                    <input type="text" class="form-control" id="transactionReference" name="transactionReference" 
+                                           placeholder="Enter transaction/reference number">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label for="chequeNumber" class="form-label">Cheque/DD Number</label>
+                                    <input type="text" class="form-control" id="chequeNumber" name="chequeNumber" 
+                                           placeholder="Enter cheque or DD number">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-12">
+                            <div class="mb-3">
+                                <label for="disbursementRemarks" class="form-label">Disbursement Remarks</label>
+                                <textarea class="form-control" id="disbursementRemarks" name="remarks" rows="3" 
+                                          placeholder="Enter any additional remarks about the disbursement (optional)"></textarea>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Confirmation Section -->
+                    <div class="card border-warning">
+                        <div class="card-body">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="confirmDisbursement" required>
+                                <label class="form-check-label text-warning fw-bold" for="confirmDisbursement">
+                                    I confirm that I have verified all loan details and payment information before disbursing this loan.
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <i class="fas fa-times"></i> Cancel
+                    </button>
+                    <button type="submit" class="btn btn-success" id="disburseLoanSubmitBtn">
+                        <i class="fas fa-money-bill"></i> Disburse Loan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+
+    <script>
+        // Function to view adjustment details
+        function viewAdjustmentDetails(loanId) {
+            // Show loading
+            Swal.fire({
+                title: 'Loading...',
+                text: 'Fetching adjustment details',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            $.ajax({
+                url: `/Loans/GetLoan/${loanId}`,
+                type: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    Swal.close();
+                    if (data.success && data.data.adjustmentDetails) {
+                        const loan = data.data;
+                        const adjustment = loan.adjustmentDetails;
+                        
+                        const adjustmentHtml = `
+                            <div class="row">
+                                <!-- Loan Summary -->
+                                <div class="col-md-6">
+                                    <div class="card mb-3">
+                                        <div class="card-header bg-primary text-white">
+                                            <h6 class="mb-0">Loan Summary</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <div class="row">
+                                                <div class="col-6">
+                                                    <p><strong>Loan ID:</strong> ${loan.loanRequestId}</p>
+                                                    <p><strong>Member:</strong> ${loan.memberName}</p>
+                                                    <p><strong>Loan Type:</strong> ${loan.loanType}</p>
+                                                </div>
+                                                <div class="col-6">
+                                                    <p><strong>Requested:</strong> ₹${parseFloat(loan.requestedAmount).toLocaleString('en-IN')}</p>
+                                                    <p><strong>Payable:</strong> <span class="text-success fw-bold">₹${parseFloat(loan.payableAmount).toLocaleString('en-IN')}</span></p>
+                                                    <p><strong>Savings:</strong> <span class="text-info fw-bold">₹${parseFloat(loan.totalAdjustmentAmount).toLocaleString('en-IN')} (${loan.adjustmentPercentage}%)</span></p>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- Adjustment Summary -->
+                                <div class="col-md-6">
+                                    <div class="card mb-3">
+                                        <div class="card-header bg-success text-white">
+                                            <h6 class="mb-0">Adjustment Summary</h6>
+                                        </div>
+                                        <div class="card-body">
+                                            <p><strong>Adjustment ID:</strong> #${adjustment.adjustmentId}</p>
+                                            <p><strong>Date:</strong> ${new Date(adjustment.adjustmentDate).toLocaleDateString()}</p>
+                                            <p><strong>Payment Date:</strong> ${adjustment.paymentDate ? new Date(adjustment.paymentDate).toLocaleDateString() : 'N/A'}</p>
+                                            ${adjustment.remarks ? `<p><strong>Remarks:</strong> ${adjustment.remarks}</p>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Deposit Adjustments -->
+                            <div class="card mb-3">
+                                <div class="card-header bg-warning text-dark">
+                                    <h6 class="mb-0">Member Deposit Adjustments</h6>
+                                </div>
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-3">
+                                            <p><strong>Fix Amount:</strong> ₹${parseFloat(adjustment.depositAdjustments.fixAmount || 0).toLocaleString('en-IN')}</p>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <p><strong>Amanat:</strong> ₹${parseFloat(adjustment.depositAdjustments.amanat || 0).toLocaleString('en-IN')}</p>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <p><strong>Anshpunji:</strong> ₹${parseFloat(adjustment.depositAdjustments.anshpunji || 0).toLocaleString('en-IN')}</p>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <p><strong>Kutumbkosh:</strong> ₹${parseFloat(adjustment.depositAdjustments.kutumbkosh || 0).toLocaleString('en-IN')}</p>
+                                        </div>
+                                    </div>
+                                    <hr>
+                                    <div class="text-end">
+                                        <strong>Total Deposit Adjustment: ₹${parseFloat(adjustment.depositAdjustments.total || 0).toLocaleString('en-IN')}</strong>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Loan-to-Loan Adjustments -->
+                            ${adjustment.loanAdjustments && adjustment.loanAdjustments.length > 0 ? `
+                                <div class="card mb-3">
+                                    <div class="card-header bg-info text-white">
+                                        <h6 class="mb-0">Loan-to-Loan Adjustments</h6>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="table-responsive">
+                                            <table class="table table-sm">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Loan ID</th>
+                                                        <th>Principal</th>
+                                                        <th>Interest</th>
+                                                        <th>Penalty</th>
+                                                        <th>Total</th>
+                                                        <th>Remaining Balance</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    ${adjustment.loanAdjustments.map(la => `
+                                                        <tr>
+                                                            <td>${la.loanRequestId}</td>
+                                                            <td>₹${parseFloat(la.principalAmount).toLocaleString('en-IN')}</td>
+                                                            <td>₹${parseFloat(la.interestAmount).toLocaleString('en-IN')}</td>
+                                                            <td>₹${parseFloat(la.penaltyAmount).toLocaleString('en-IN')}</td>
+                                                            <td><strong>₹${parseFloat(la.totalAmount).toLocaleString('en-IN')}</strong></td>
+                                                            <td>₹${parseFloat(la.remainingBalance).toLocaleString('en-IN')}</td>
+                                                        </tr>
+                                                    `).join('')}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            ` : ''}
+                        `;
+                        
+                        document.getElementById('adjustmentDetailsContent').innerHTML = adjustmentHtml;
+                        const modal = new bootstrap.Modal(document.getElementById('adjustmentDetailsModal'));
+                        modal.show();
+                    } else {
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'No Adjustment Details',
+                            text: 'No adjustment details found for this loan.',
+                            confirmButtonColor: '#3085d6'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.close();
+                    console.error('Error:', error);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Network Error',
+                        text: 'Failed to load adjustment details. Please try again.',
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        }
+
+        // Enhanced loan creation with adjustment tracking
+        document.getElementById('createLoanForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            const submitBtn = document.getElementById('createLoanBtn');
+            
+            // Show loading state
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating Loan...';
+
+            $.ajax({
+                url: '/Loans/Create',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                dataType: 'json',
+                success: function(response) {
+                    if (response.success) {
+                        bootstrap.Modal.getInstance(document.getElementById('createLoanModal')).hide();
+                        
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Loan Created Successfully!',
+                            html: `
+                                <div class="text-start">
+                                    <p><strong>Loan ID:</strong> ${response.loanDisplayId || response.loanId}</p>
+                                    <p><strong>Requested Amount:</strong> ₹${response.loanAmount.toLocaleString('en-IN')}</p>
+                                    <p><strong>Member:</strong> ${response.memberName}</p>
+                                    <hr>
+                                    <p class="text-info"><i class="fas fa-info-circle"></i> You can now set up loan adjustments to reduce the payable amount.</p>
+                                </div>
+                            `,
+                            showCancelButton: true,
+                            confirmButtonText: 'Setup Adjustment',
+                            cancelButtonText: 'Close',
+                            confirmButtonColor: '#28a745'
+                        }).then((result) => {
+                            if (result.isConfirmed && response.showAdjustmentModal) {
+                                openLoanAdjustmentModalForExisting(response.loanId, response.memberId, response.loanAmount);
+                            } else {
+                                location.reload();
+                            }
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: response.message
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('Error:', error);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Network Error',
+                        text: 'Failed to create loan. Please try again.'
+                    });
+                },
+                complete: function() {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '<i class="fas fa-save"></i> Create Loan';
+                }
+            });
+        });
+
+        @* // Initialize DataTable with enhanced display
+        $(document).ready(function () {
+            if ($.fn.DataTable) {
+                $('#loanTable').DataTable({
+                    responsive: true,
+                    pageLength: 10,
+                    order: [[0, 'asc']],
+                    language: {
+                        emptyTable: "No loans found"
+                    },
+                    columnDefs: [
+                        {
+                            targets: [4, 5, 6], // Amount columns
+                            className: 'text-end'
+                        }
+                    ]
+                });
+            }
+        }); *@
+        
+         // NEW: Open Loan Adjustment Modal for existing loans
+        async function openLoanAdjustmentModalForExisting(loanId, memberId, loanAmount) {
+            try {
+                currentAdjustmentLoanId = loanId;
+                
+                // Set basic loan info
+                document.getElementById('adjustmentLoanId').value = loanId;
+                document.getElementById('adjustmentMemberId').value = memberId;
+                document.getElementById('approvedLoanAmount').value = loanAmount.toLocaleString('en-IN');
+
+                // Load member's active loans for adjustment
+                await loadActiveLoansForAdjustment(memberId);
+
+                // Load member deposit summary for adjustment
+                await loadMemberDepositsForAdjustment(memberId);
+
+                // Show the modal
+                const modal = new bootstrap.Modal(document.getElementById('loanAdjustmentModal'));
+                modal.show();
+            } catch (error) {
+                console.error('Error:', error);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Failed to load adjustment data. Please try again.'
+                });
+            }
+        }
+
+        // Load active loans for adjustment
+        async function loadActiveLoansForAdjustment(memberId) {
+            try {
+                const response = await fetch(`/Loans/GetMemberActiveLoansForAdjustment/${memberId}`);
+                const data = await response.json();
+
+                if (data.success && data.data.length > 0) {
+                    memberActiveLoans = data.data;
+                    populateActiveLoansSection(data.data);
+                } else {
+                    memberActiveLoans = [];
+                    document.getElementById('activeLoansSection').innerHTML = '<p class="text-muted">No active loans found for adjustment.</p>';
+                }
+            } catch (error) {
+                console.error('Error loading active loans:', error);
+                memberActiveLoans = [];
+            }
+        }
+
+        // Populate active loans section (similar to PHP code)
+        function populateActiveLoansSection(activeLoans) {
+            let html = '';
+            
+            activeLoans.forEach(function(loan) {
+                html += `
+                    <div class="mb-4">
+                        <div class="row mb-2">
+                            <div class="col-md-4">
+                                <div class="form-check">
+                                    <input class="form-check-input loan-checkbox" type="checkbox" 
+                                           id="loanCheck_${loan.id}" 
+                                           data-loan-id="${loan.id}" 
+                                           onchange="toggleLoanInputs(this)">
+                                    <label class="form-check-label" for="loanCheck_${loan.id}">
+                                        <strong>LOAN ID: ${loan.loanRequestId} - ${loan.loanType}</strong>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row loan-input-section" id="loanInputs_${loan.id}" style="display: none;">
+                            <div class="col-md-4">
+                                <label for="loanAmount_${loan.id}" class="form-label">LOAN AMOUNT <span class="text-danger">*</span>:</label>
+                                <input id="loanAmount_${loan.id}" name="loanAmount_${loan.id}" type="number" 
+                                       step="0.01" min="0" class="form-control loan-amount-input" 
+                                       placeholder="Enter loan amount" onchange="calculateAdjustmentAmount()">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="loanInterest_${loan.id}" class="form-label">INTEREST <span class="text-danger">*</span>:</label>
+                                <input id="loanInterest_${loan.id}" name="loanInterest_${loan.id}" type="number" 
+                                       step="0.01" min="0" class="form-control loan-interest-input" 
+                                       placeholder="Enter interest amount" onchange="calculateAdjustmentAmount()">
+                            </div>
+                            <div class="col-md-4">
+                                <label for="loanPenalty_${loan.id}" class="form-label">Penalty:</label>
+                                <input id="loanPenalty_${loan.id}" name="loanPenalty_${loan.id}" type="number" 
+                                       step="0.01" min="0" class="form-control loan-penalty-input" 
+                                       placeholder="Enter penalty amount" onchange="calculateAdjustmentAmount()">
+                            </div>
+                        </div>
+                        <hr>
+                    </div>
+                `;
+            });
+
+            document.getElementById('activeLoansSection').innerHTML = html;
+        }
+
+        // Toggle loan inputs when checkbox is clicked
+        function toggleLoanInputs(checkbox) {
+            const loanId = checkbox.getAttribute('data-loan-id');
+            const inputSection = document.getElementById(`loanInputs_${loanId}`);
+            
+            if (checkbox.checked) {
+                inputSection.style.display = 'flex';
+                // Fetch and populate loan balance data
+                fetchLoanBalanceAmount(loanId);
+            } else {
+                inputSection.style.display = 'none';
+                // Clear the inputs
+                document.getElementById(`loanAmount_${loanId}`).value = '';
+                document.getElementById(`loanInterest_${loanId}`).value = '';
+                document.getElementById(`loanPenalty_${loanId}`).value = '';
+            }
+            calculateAdjustmentAmount();
+        }
+
+        // Fetch loan balance amount (similar to PHP AJAX call)
+        async function fetchLoanBalanceAmount(loanId) {
+            try {
+                const formData = new FormData();
+                formData.append('loanId', loanId);
+
+                const response = await fetch('/Loans/GetLoanBalanceAmount', {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value
+                    }
+                });
+
+                const data = await response.json();
+                if (data.success) {
+                    document.getElementById(`loanAmount_${loanId}`).value = data.bal_loan_p;
+                    document.getElementById(`loanInterest_${loanId}`).value = data.interest;
+                    if (data.penalty) {
+                        document.getElementById(`loanPenalty_${loanId}`).value = data.penalty;
+                    }
+                    calculateAdjustmentAmount();
+                }
+            } catch (error) {
+                console.error('Error fetching loan balance:', error);
+            }
+        }
+
+        // Load member deposits for adjustment
+        async function loadMemberDepositsForAdjustment(memberId) {
+            try {
+                const response = await fetch(`/Loans/GetMemberDepositSummary/${memberId}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    // Pre-populate with current deposit amounts (user can modify)
+                    document.getElementById('adjustFixAmount').value = data.data.fixAmount;
+                    document.getElementById('adjustAmanat').value = data.data.amanat;
+                    document.getElementById('adjustAnshpunji').value = data.data.anshpunji;
+                    document.getElementById('adjustKutumbkosh').value = data.data.kutumbkosh;
+                    
+                    // Add event listeners for calculation
+                    ['adjustFixAmount', 'adjustAmanat', 'adjustAnshpunji', 'adjustKutumbkosh'].forEach(id => {
+                        document.getElementById(id).addEventListener('input', calculateAdjustmentAmount);
+                    });
+                    
+                    calculateAdjustmentAmount();
+                }
+            } catch (error) {
+                console.error('Error loading member deposits:', error);
+            }
+        }
+
+        // Calculate adjustment amount (similar to PHP JavaScript)
+        function calculateAdjustmentAmount() {
+            const anshpunjiValue = parseFloat(document.getElementById('adjustAnshpunji').value) || 0;
+            const amanatValue = parseFloat(document.getElementById('adjustAmanat').value) || 0;
+            const fixAmtValue = parseFloat(document.getElementById('adjustFixAmount').value) || 0;
+            const kutumbValue = parseFloat(document.getElementById('adjustKutumbkosh').value) || 0;
+
+            // Calculate total loan adjustments
+            let totalLoanAmount = 0;
+            let totalInterest = 0;
+            const loanDataArray = [];
+
+            const checkedLoans = document.querySelectorAll('.loan-checkbox:checked');
+            checkedLoans.forEach(function(checkbox) {
+                const loanId = checkbox.getAttribute('data-loan-id');
+                const loanAmountInput = document.getElementById(`loanAmount_${loanId}`);
+                const interestInput = document.getElementById(`loanInterest_${loanId}`);
+                const penaltyInput = document.getElementById(`loanPenalty_${loanId}`);
+
+                const loanAmount = parseFloat(loanAmountInput.value) || 0;
+                const interest = parseFloat(interestInput.value) || 0;
+                const penalty = parseFloat(penaltyInput.value) || 0;
+
+                totalLoanAmount += loanAmount;
+                totalInterest += interest + penalty;
+
+                loanDataArray.push({
+                    loanId: loanId,
+                    loanAmount: loanAmount,
+                    interest: interest,
+                    penalty: penalty
+                });
+            });
+
+            // Store loan data for submission
+            document.getElementById('loanAdjustmentData').value = JSON.stringify(loanDataArray);
+
+            const approvedLoanAmount = parseFloat(document.getElementById('approvedLoanAmount').value.replace(/,/g, '')) || 0;
+
+            // Calculate total adjustment amount
+            const totalAdjustmentAmount = anshpunjiValue + amanatValue + fixAmtValue + kutumbValue + totalLoanAmount + totalInterest;
+
+            // Update fields
+            document.getElementById('totalAdjustmentAmount').value = totalAdjustmentAmount.toLocaleString('en-IN');
+            document.getElementById('totalBalAmount').value = totalLoanAmount;
+            document.getElementById('totalInterest').value = totalInterest;
+
+            // Calculate payable amount
+            const payableAmount = approvedLoanAmount - totalAdjustmentAmount;
+            document.getElementById('payableAmount').value = payableAmount.toLocaleString('en-IN');
+        }
+
+        // Fixed submitLoanAdjustment function
+async function submitLoanAdjustment() {
+    try {
+        const form = document.getElementById('loanAdjustmentForm');
+        const formData = new FormData(form);
+
+        // Validate required fields
+        const requiredFields = ['adjustFixAmount', 'adjustAmanat', 'adjustAnshpunji', 'adjustKutumbkosh', 'adjustmentPaymentDate'];
+        let hasErrors = false;
+
+        requiredFields.forEach(fieldId => {
+            const field = document.getElementById(fieldId);
+            if (!field.value) {
+                field.classList.add('is-invalid');
+                hasErrors = true;
+            } else {
+                field.classList.remove('is-invalid');
+            }
+        });
+
+        if (hasErrors) {
+            Swal.fire({
+                icon: 'error',
+                title: 'Validation Error',
+                text: 'Please fill in all required fields.'
+            });
+            return;
+        }
+
+        // Remove any existing SelectedLoanAdjustments entries
+        formData.delete('SelectedLoanAdjustments');
+
+        // Add selected loan adjustments to form data with proper indexing for model binding
+        const checkedBoxes = document.querySelectorAll('.loan-checkbox:checked');
+        
+        checkedBoxes.forEach((checkbox, index) => {
+            const loanId = checkbox.getAttribute('data-loan-id');
+            const loanAmount = parseFloat(document.getElementById(`loanAmount_${loanId}`).value) || 0;
+            const interest = parseFloat(document.getElementById(`loanInterest_${loanId}`).value) || 0;
+            const penalty = parseFloat(document.getElementById(`loanPenalty_${loanId}`).value) || 0;
+
+            // Add each property with proper indexing for ASP.NET Core model binding
+            formData.append(`SelectedLoanAdjustments[${index}].LoanId`, loanId);
+            formData.append(`SelectedLoanAdjustments[${index}].LoanAmount`, loanAmount);
+            formData.append(`SelectedLoanAdjustments[${index}].Interest`, interest);
+            formData.append(`SelectedLoanAdjustments[${index}].Penalty`, penalty);
+            formData.append(`SelectedLoanAdjustments[${index}].IsSelected`, 'true');
+        });
+
+        // Debug: Log what we're sending
+        console.log('Form data being sent:');
+        for (let [key, value] of formData.entries()) {
+            console.log(key, value);
+        }
+
+        const response = await fetch('/Loans/ProcessLoanAdjustment', {
+            method: 'POST',
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Adjustment Successful',
+                html: `
+                    <div class="text-start">
+                        <p><strong>Adjustment ID:</strong> ${result.data.adjustmentId}</p>
+                        <p><strong>Total Adjustment:</strong> ₹${result.data.totalAdjustmentAmount.toLocaleString('en-IN')}</p>
+                        <p><strong>Payable Amount:</strong> ₹${result.data.payableAmount.toLocaleString('en-IN')}</p>
+                        <p><strong>Savings:</strong> ₹${result.data.savingsAmount.toLocaleString('en-IN')} (${result.data.adjustmentPercentage}%)</p>
+                    </div>
+                `,
+                timer: 5000
+            }).then(() => {
+                bootstrap.Modal.getInstance(document.getElementById('loanAdjustmentModal')).hide();
+                location.reload();
+            });
+        } else {
+            Swal.fire({
+                icon: 'error',
+                title: 'Error',
+                text: result.message
+            });
+        }
+    } catch (error) {
+        console.error('Error submitting adjustment:', error);
+        Swal.fire({
+            icon: 'error',
+            title: 'Network Error',
+            text: 'Failed to process adjustment. Please try again.'
+        });
+    }
+}
+        // Existing functions from original code
+        async function loadMemberDetails() {
+            const memberId = document.getElementById('memberId').value;
+            selectedMemberId = memberId;
+            
+            if (!memberId) {
+                document.getElementById('memberSummaryCard').style.display = 'none';
+                resetGuarantorOptions();
+                return;
+            }
+
+            try {
+                const summaryCard = document.getElementById('memberSummaryCard');
+                summaryCard.style.display = 'block';
+                summaryCard.innerHTML = '<div class="text-center p-3"><i class="fas fa-spinner fa-spin"></i> Loading...</div>';
+
+                const response = await fetch(`/Loans/GetMemberDepositSummary/${memberId}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    memberDepositSummary = data.data;
+                    const totalDeposit = data.data.totalDeposit;
+                    maxEligibleAmount = totalDeposit * 5;
+
+                    summaryCard.innerHTML = `
+                        <div class="card-body">
+                            <h6 class="card-title text-info">Member Deposit Summary</h6>
+                            <div class="row text-center">
+                                <div class="col-12">
+                                    <small class="text-muted">Total Deposit:</small>
+                                    <div class="h5 text-primary mb-1" id="memberTotalDeposit"></div>
+                                </div>
+                                <div class="col-12">
+                                    <small class="text-success">Max Eligible Loan:</small>
+                                    <div class="h6 text-success mb-0" id="maxEligibleLoan"></div>
+                                </div>
+                            </div>
+                            <hr class="my-2">
+                            <div class="row small">
+                                <div class="col-6">
+                                    <div>Anshpunji: <span id="anshpunji"></span></div>
+                                    <div>Kutumbkosh: <span id="kutumbkosh"></span></div>
+                                </div>
+                                <div class="col-6">
+                                    <div>Amanat: <span id="amanat"></span></div>
+                                    <div>Fix Amount: <span id="fixAmount"></span></div>
+                                </div>
+                            </div>
+                        </div>
+                    `;
+
+                    document.getElementById('memberTotalDeposit').textContent = `₹${totalDeposit.toLocaleString('en-IN')}`;
+                    document.getElementById('maxEligibleLoan').textContent = `₹${maxEligibleAmount.toLocaleString('en-IN')}`;
+                    document.getElementById('anshpunji').textContent = `₹${data.data.anshpunji.toLocaleString('en-IN')}`;
+                    document.getElementById('kutumbkosh').textContent = `₹${data.data.kutumbkosh.toLocaleString('en-IN')}`;
+                    document.getElementById('amanat').textContent = `₹${data.data.amanat.toLocaleString('en-IN')}`;
+                    document.getElementById('fixAmount').textContent = `₹${data.data.fixAmount.toLocaleString('en-IN')}`;
+
+                    updateGuarantorOptions(memberId);
+                } else {
+                    console.error('Error loading member details:', data.message);
+                    summaryCard.style.display = 'none';
+                }
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('memberSummaryCard').style.display = 'none';
+            }
+        }
+
+        function handleLoanTypeChange() {
+            const loanType = document.getElementById('loanType').value;
+            const guarantorSection = document.getElementById('guarantorSection');
+            const guarantor1 = document.getElementById('guarantor1');
+            const guarantor2 = document.getElementById('guarantor2');
+
+            if (loanType === 'Regular' || loanType === 'Special') {
+                guarantorSection.style.display = 'block';
+                guarantor1.required = true;
+                guarantor2.required = true;
+            } else if (loanType === 'Emergency') {
+                guarantorSection.style.display = 'none';
+                guarantor1.required = false;
+                guarantor2.required = false;
+                guarantor1.value = '';
+                guarantor2.value = '';
+            }
+        }
+
+        function updateGuarantorOptions(selectedMemberId) {
+            const guarantor1 = document.getElementById('guarantor1');
+            const guarantor2 = document.getElementById('guarantor2');
+            
+            resetGuarantorOptions();
+            
+            Array.from(guarantor1.options).forEach(option => {
+                if (option.value === selectedMemberId.toString()) {
+                    option.disabled = true;
+                    option.text += ' (Loan Applicant)';
+                }
+            });
+            
+            Array.from(guarantor2.options).forEach(option => {
+                if (option.value === selectedMemberId.toString()) {
+                    option.disabled = true;
+                    option.text += ' (Loan Applicant)';
+                }
+            });
+        }
+
+        function resetGuarantorOptions() {
+            const guarantor1 = document.getElementById('guarantor1');
+            const guarantor2 = document.getElementById('guarantor2');
+            
+            Array.from(guarantor1.options).forEach(option => {
+                option.disabled = false;
+                option.text = option.text.replace(' (Loan Applicant)', '').replace(' (Selected as Guarantor 2)', '').replace(' (Selected as Guarantor 1)', '');
+            });
+            
+            Array.from(guarantor2.options).forEach(option => {
+                option.disabled = false;
+                option.text = option.text.replace(' (Loan Applicant)', '').replace(' (Selected as Guarantor 1)', '').replace(' (Selected as Guarantor 2)', '');
+            });
+        }
+
+        function validateGuarantors() {
+            const guarantor1 = document.getElementById('guarantor1');
+            const guarantor2 = document.getElementById('guarantor2');
+            const guarantor1Error = document.getElementById('guarantor1Error');
+            const guarantor2Error = document.getElementById('guarantor2Error');
+
+            guarantor1.classList.remove('is-invalid');
+            guarantor2.classList.remove('is-invalid');
+            guarantor1Error.textContent = '';
+            guarantor2Error.textContent = '';
+
+            resetGuarantorOptions();
+
+            if (guarantor1.value && guarantor2.value) {
+                if (guarantor1.value === guarantor2.value) {
+                    guarantor2.classList.add('is-invalid');
+                    guarantor2Error.textContent = 'Second guarantor must be different from first guarantor';
+                    return false;
+                }
+            }
+
+            if (guarantor1.value) {
+                Array.from(guarantor2.options).forEach(option => {
+                    if (option.value === guarantor1.value) {
+                        option.disabled = true;
+                        option.text = option.text.replace(' (Selected as Guarantor 1)', '') + ' (Selected as Guarantor 1)';
+                    }
+                });
+            }
+
+            if (guarantor2.value) {
+                Array.from(guarantor1.options).forEach(option => {
+                    if (option.value === guarantor2.value) {
+                        option.disabled = true;
+                        option.text = option.text.replace(' (Selected as Guarantor 2)', '') + ' (Selected as Guarantor 2)';
+                    }
+                });
+            }
+
+            return true;
+        }
+
+        function validateLoanAmount() {
+            const loanAmount = parseFloat(document.getElementById('loanAmount').value) || 0;
+            const loanAmountInput = document.getElementById('loanAmount');
+            const loanAmountError = document.getElementById('loanAmountError');
+
+            loanAmountInput.classList.remove('is-invalid');
+            loanAmountError.textContent = '';
+
+            if (loanAmount > 0 && maxEligibleAmount > 0) {
+                if (loanAmount > maxEligibleAmount) {
+                    loanAmountInput.classList.add('is-invalid');
+                    loanAmountError.textContent = `Loan amount cannot exceed maximum eligible amount of ₹${maxEligibleAmount.toLocaleString('en-IN')}`;
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        function calculateEMI() {
+            const principal = parseFloat(document.getElementById('loanAmount').value) || 0;
+            const annualRate = parseFloat(document.getElementById('interestRate').value) || 0;
+            const tenureMonths = parseInt(document.getElementById('tenureMonths').value) || 0;
+
+            if (principal > 0 && annualRate > 0 && tenureMonths > 0) {
+                const monthlyRate = annualRate / (12 * 100);
+                const emi = (principal * monthlyRate * Math.pow(1 + monthlyRate, tenureMonths)) /
+                    (Math.pow(1 + monthlyRate, tenureMonths) - 1);
+
+                document.getElementById('emi').value = emi.toFixed(2);
+
+                const totalAmount = emi * tenureMonths;
+                const totalInterest = totalAmount - principal;
+
+                document.getElementById('summaryPrincipal').textContent = `₹${principal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+                document.getElementById('summaryInterest').textContent = `₹${totalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+                document.getElementById('summaryTotal').textContent = `₹${totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+            } else {
+                document.getElementById('emi').value = '';
+                document.getElementById('summaryPrincipal').textContent = '₹0.00';
+                document.getElementById('summaryInterest').textContent = '₹0.00';
+                document.getElementById('summaryTotal').textContent = '₹0.00';
+            }
+        }
+
+        // Initialize DataTable
+        $(document).ready(function () {
+            if ($.fn.DataTable) {
+                $('#loanTable').DataTable({
+                    responsive: false,
+                    pageLength: 10,
+                    order: [[0, 'asc']],
+                    language: {
+                        emptyTable: "No loans found"
+                    }
+                });
+            }
+        });
+
+        // Add other existing functions (viewLoan, editLoan, approveReject, disburseLoan, etc.)...
+        // [Include all remaining existing JavaScript functions from the original code]
+
+          // Calculate EMI function for Edit Modal
+        function calculateEditEMI() {
+            const principal = parseFloat(document.getElementById('editLoanAmount').value) || 0;
+            const annualRate = parseFloat(document.getElementById('editInterestRate').value) || 0;
+            const tenureMonths = parseInt(document.getElementById('editTenureMonths').value) || 0;
+
+            if (principal > 0 && annualRate > 0 && tenureMonths > 0) {
+                const monthlyRate = annualRate / (12 * 100);
+                const emi = (principal * monthlyRate * Math.pow(1 + monthlyRate, tenureMonths)) /
+                    (Math.pow(1 + monthlyRate, tenureMonths) - 1);
+
+                document.getElementById('editEmi').value = emi.toFixed(2);
+
+                // Update summary
+                const totalAmount = emi * tenureMonths;
+                const totalInterest = totalAmount - principal;
+
+                document.getElementById('editSummaryPrincipal').textContent = `₹${principal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+                document.getElementById('editSummaryInterest').textContent = `₹${totalInterest.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+                document.getElementById('editSummaryTotal').textContent = `₹${totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+            } else {
+                document.getElementById('editEmi').value = '';
+                document.getElementById('editSummaryPrincipal').textContent = '₹0.00';
+                document.getElementById('editSummaryInterest').textContent = '₹0.00';
+                document.getElementById('editSummaryTotal').textContent = '₹0.00';
+            }
+        }
+
+
+
+        // Edit loan function
+        function editLoan(loanId) {
+            // Show loading
+            Swal.fire({
+                title: 'Loading...',
+                text: 'Fetching loan details',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            $.ajax({
+                url: `/Loans/GetLoan/${loanId}`,
+                type: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    Swal.close();
+                    if (data.success) {
+                        const loan = data.data;
+                        
+                        // Populate edit form
+                        $('#editLoanId').val(loan.id);
+                        $('#editMemberId').val(loan.memberId);
+                        $('#editLoanType').val(loan.loanType);
+                        $('#editLoanAmount').val(loan.loanAmount);
+                        $('#editInterestRate').val(loan.interestRate);
+                        $('#editTenureMonths').val(loan.tenureMonths);
+                        $('#editEmi').val(loan.emi || '');
+                        
+                        // Format date for input field (YYYY-MM-DD)
+                        const loanDate = new Date(loan.loanDate);
+                        const formattedDate = loanDate.toISOString().split('T')[0];
+                        $('#editLoanDate').val(formattedDate);
+                        
+                        // Calculate EMI and summary
+                        calculateEditEMI();
+                        
+                        // Show modal
+                        $('#editLoanModal').modal('show');
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: data.message || 'Failed to load loan details',
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.close();
+                    console.error('Error:', error);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Network Error',
+                        text: 'Failed to load loan details. Please try again.',
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        }
+
+        // View loan details with workflow
+        function viewLoan(id) {
+            // Show loading
+            Swal.fire({
+                title: 'Loading...',
+                text: 'Fetching loan details',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            $.ajax({
+                url: `/Loans/GetLoan/${id}`,
+                type: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    Swal.close();
+                    if (data.success) {
+                        const loan = data.data;
+                        const detailsHtml = `
+                <div class="row">
+                  <div class="col-md-8">
+                    <!-- Loan Basic Details -->
+                    <div class="card mb-3">
+                      <div class="card-header">
+                        <h6 class="mb-0">Loan Information</h6>
+                      </div>
+                      <div class="card-body">
+                        <div class="row">
+                          <div class="col-md-6">
+                            <p><strong>Loan Request ID:</strong> ${loan.loanRequestId}</p>
+                            <p><strong>Member:</strong> ${loan.memberName}</p>
+                            <p><strong>Loan Type:</strong> ${loan.loanType}</p>
+                            <p><strong>Loan Amount:</strong> ₹${parseFloat(loan.loanAmount).toLocaleString('en-IN')}</p>
+                          </div>
+                          <div class="col-md-6">
+                            <p><strong>Interest Rate:</strong> ${loan.interestRate}%</p>
+                            <p><strong>Tenure:</strong> ${loan.tenureMonths} months</p>
+                            <p><strong>EMI:</strong> ₹${loan.emi ? parseFloat(loan.emi).toLocaleString('en-IN') : 'TBD'}</p>
+                            <p><strong>Application Date:</strong> ${new Date(loan.loanDate).toLocaleDateString()}</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="col-md-4">
+                    <!-- Current Status -->
+                    <div class="card mb-3">
+                      <div class="card-header">
+                        <h6 class="mb-0">Current Status</h6>
+                      </div>
+                      <div class="card-body text-center">
+                        <span class="badge bg-${getStatusColor(loan.currentStatus)} fs-6">${loan.currentStatus}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+            
+                <!-- Approval Workflow -->
+                <div class="card">
+                  <div class="card-header">
+                    <h6 class="mb-0">Approval Workflow</h6>
+                  </div>
+                  <div class="card-body">
+                    <div class="timeline">
+                      <!-- Step 1: Clerk Creation -->
+                      <div class="timeline-item ${loan.clerkId ? 'completed' : 'pending'}">
+                        <div class="timeline-marker">
+                          <i class="fas fa-user-tie"></i>
+                        </div>
+                        <div class="timeline-content">
+                          <h6>Loan Created by Clerk</h6>
+                          <p class="text-muted">Created on: ${new Date(loan.createdAt).toLocaleString()}</p>
+                          <p><strong>Clerk:</strong> ${loan.clerkName || 'N/A'}</p>
+                        </div>
+                      </div>
+                  
+                      <!-- Step 2: Branch Manager Approval -->
+                      <div class="timeline-item ${loan.branchManagerStatus === 'Approved' ? 'completed' : loan.branchManagerStatus === 'Rejected' ? 'rejected' : 'pending'}">
+                        <div class="timeline-marker">
+                          <i class="fas fa-user-cog"></i>
+                        </div>
+                        <div class="timeline-content">
+                          <h6>Branch Manager Approval</h6>
+                          <p><strong>Status:</strong> 
+                            <span class="badge bg-${loan.branchManagerStatus === 'Approved' ? 'success' : loan.branchManagerStatus === 'Rejected' ? 'danger' : 'warning'}">
+                              ${loan.branchManagerStatus}
+                            </span>
+                          </p>
+                          ${loan.branchManagerApprovalAt ? `<p class="text-muted">Date: ${new Date(loan.branchManagerApprovalAt).toLocaleString()}</p>` : ''}
+                          ${loan.branchManagerRemarks ? `<p><strong>Remarks:</strong> ${loan.branchManagerRemarks}</p>` : ''}
+                        </div>
+                      </div>
+                  
+                      <!-- Step 3: Super Admin Approval -->
+                      <div class="timeline-item ${loan.superAdminStatus === 'Approved' ? 'completed' : loan.superAdminStatus === 'Rejected' ? 'rejected' : 'pending'}">
+                        <div class="timeline-marker">
+                          <i class="fas fa-user-crown"></i>
+                        </div>
+                        <div class="timeline-content">
+                          <h6>Super Admin Approval</h6>
+                          <p><strong>Status:</strong> 
+                            <span class="badge bg-${loan.superAdminStatus === 'Approved' ? 'success' : loan.superAdminStatus === 'Rejected' ? 'danger' : 'warning'}">
+                              ${loan.superAdminStatus}
+                            </span>
+                          </p>
+                          ${loan.superAdminApprovalAt ? `<p class="text-muted">Date: ${new Date(loan.superAdminApprovalAt).toLocaleString()}</p>` : ''}
+                          ${loan.superAdminRemarks ? `<p><strong>Remarks:</strong> ${loan.superAdminRemarks}</p>` : ''}
+                        </div>
+                      </div>
+                  
+                      <!-- Step 4: Cashier Disbursement -->
+                      <div class="timeline-item ${loan.disbursementStatus === 'Disbursed' ? 'completed' : loan.disbursementStatus === 'Rejected' ? 'rejected' : 'pending'}">
+                        <div class="timeline-marker">
+                          <i class="fas fa-money-bill"></i>
+                        </div>
+                        <div class="timeline-content">
+                          <h6>Loan Disbursement</h6>
+                          <p><strong>Status:</strong> 
+                            <span class="badge bg-${loan.disbursementStatus === 'Disbursed' ? 'success' : loan.disbursementStatus === 'Rejected' ? 'danger' : 'warning'}">
+                              ${loan.disbursementStatus}
+                            </span>
+                          </p>
+                          ${loan.disbursedAt ? `<p class="text-muted">Date: ${new Date(loan.disbursedAt).toLocaleString()}</p>` : ''}
+                          ${loan.cashierRemarks ? `<p><strong>Remarks:</strong> ${loan.cashierRemarks}</p>` : ''}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              `;
+
+                        $('#loanDetails').html(detailsHtml);
+                        $('#viewLoanModal').modal('show');
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.close();
+                    console.error('Error:', error);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Network Error',
+                        text: 'Failed to load loan details. Please try again.',
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        }
+
+        // Get status color for badges
+        function getStatusColor(status) {
+            switch (status) {
+                case 'Pending': return 'warning';
+                case 'BM_Approved': return 'info';
+                case 'SA_Approved': return 'primary';
+                case 'Disbursed': return 'success';
+                case 'Rejected': return 'danger';
+                default: return 'secondary';
+            }
+        }
+
+        // Approve/Reject loan with SweetAlert confirmation
+        function approveReject(loanId, type, action) {
+            const title = `${action} Loan`;
+            const roleText = type === 'BM' ? 'Branch Manager' : 'Super Admin';
+            console.log("loanId", loanId);
+            
+            Swal.fire({
+                title: title,
+                text: `Are you sure you want to ${action.toLowerCase()} this loan as ${roleText}?`,
+                icon: action === 'Approve' ? 'question' : 'warning',
+                showCancelButton: true,
+                confirmButtonColor: action === 'Approve' ? '#28a745' : '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: `Yes, ${action}`,
+                cancelButtonText: 'Cancel'
+            }).then((result) => {
+                console.log("loanId", loanId);
+                if (result.isConfirmed) {
+                    document.getElementById('approvalLoanId').value = loanId;
+                    document.getElementById('approvalType').value = type;
+                    document.getElementById('approvalAction').value = action;
+
+                    document.getElementById('approvalModalLabel').textContent = `${action} Loan - ${roleText}`;
+
+                    const submitBtn = document.getElementById('approvalSubmitBtn');
+                    submitBtn.textContent = action;
+                    submitBtn.className = `btn ${action === 'Approve' ? 'btn-success' : 'btn-danger'}`;
+
+                    const modal = new bootstrap.Modal(document.getElementById('approvalModal'));
+                    modal.show();
+                }
+            });
+        }
+
+        // Handle approval form submission
+        $('#approvalForm').on('submit', function (e) {
+            e.preventDefault();
+
+            const formData = new FormData(this);
+            const submitBtn = document.getElementById('approvalSubmitBtn');
+            const originalText = submitBtn.innerHTML;
+            
+            // Show loading state
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+
+            $.ajax({
+                url: '/Loans/ProcessApproval',
+                type: 'POST',
+                data: formData,
+                processData: false,
+                contentType: false,
+                dataType: 'json',
+                success: function(data) {
+                    if (data.success) {
+                        // Close the modal first
+                        const modal = bootstrap.Modal.getInstance(document.getElementById('approvalModal'));
+                        if (modal) modal.hide();
+                        
+                        // Show success message
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Success!',
+                            text: data.message || 'Loan approval processed successfully',
+                            timer: 2000,
+                            showConfirmButton: false
+                        }).then(() => {
+                            location.reload();
+                        });
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: data.message || 'Failed to process approval',
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('Error:', error);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Network Error',
+                        text: 'Failed to process approval. Please try again.',
+                        confirmButtonColor: '#d33'
+                    });
+                },
+                complete: function() {
+                    // Restore button state
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalText;
+                }
+            });
+        });
+
+        // Enhanced disburse loan function
+        function disburseLoan(loanId) {
+            // Show loading while getting loan details
+            Swal.fire({
+                title: 'Loading...',
+                text: 'Fetching loan details',
+                allowOutsideClick: false,
+                didOpen: () => {
+                    Swal.showLoading();
+                }
+            });
+
+            // First, get loan details
+            $.ajax({
+                url: `/Loans/GetLoan/${loanId}`,
+                type: 'GET',
+                dataType: 'json',
+                success: function(data) {
+                    Swal.close();
+                    if (data.success) {
+                        const loan = data.data;
+                        
+                        // Populate loan summary in modal
+                        document.getElementById('disburseLoanId').value = loanId;
+                        document.getElementById('disburseMemberName').textContent = loan.memberName || 'N/A';
+                        document.getElementById('disburseLoanType').textContent = loan.loanType || 'N/A';
+                        document.getElementById('disburseLoanRequestId').textContent = loan.loanRequestId || 'N/A';
+                        document.getElementById('disbursePrincipalAmount').textContent = 
+                            `₹${parseFloat(loan.loanAmount || 0).toLocaleString('en-IN')}`;
+                        document.getElementById('disburseInterestRate').textContent = loan.interestRate || '0';
+                        document.getElementById('disburseTenure').textContent = loan.tenureMonths || '0';
+                        
+                        // Calculate total payable amount
+                        const principal = parseFloat(loan.loanAmount || 0);
+                        const emi = parseFloat(loan.emi || 0);
+                        const tenure = parseInt(loan.tenureMonths || 0);
+                        const totalPayable = emi * tenure;
+                        
+                        document.getElementById('disbursePayableAmount').textContent = 
+                            `₹${totalPayable.toLocaleString('en-IN')}`;
+                        
+                        // Show the modal
+                        const modal = new bootstrap.Modal(document.getElementById('disburseLoanModal'));
+                        modal.show();
+                    } else {
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: data.message || 'Failed to load loan details',
+                            confirmButtonColor: '#d33'
+                        });
+                    }
+                },
+                error: function(xhr, status, error) {
+                    Swal.close();
+                    console.error('Error:', error);
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Network Error',
+                        text: 'Failed to load loan details. Please try again.',
+                        confirmButtonColor: '#d33'
+                    });
+                }
+            });
+        }
+         // Handle disbursement form submission - REPLACE existing form handler
+    document.addEventListener('DOMContentLoaded', function() {
+        const disburseLoanForm = document.getElementById('disburseLoanForm');
+        if (disburseLoanForm) {
+            disburseLoanForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+
+                if (!document.getElementById('confirmDisbursement').checked) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Confirmation Required',
+                        text: 'Please confirm that you have verified all details before disbursing the loan.',
+                        confirmButtonText: 'OK'
+                    });
+                    return;
+                }
+
+                const formData = new FormData(this);
+                const submitBtn = document.getElementById('disburseLoanSubmitBtn');
+
+                // Disable submit button to prevent double submission
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+
+                $.ajax({
+                    url: '/Loans/DisburseLoan',
+                    type: 'POST',
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    dataType: 'json',
+                    success: function(data) {
+                        if (data.success) {
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Success',
+                                text: data.message,
+                                confirmButtonText: 'OK'
+                            }).then(() => {
+                                // Close modal and reload page
+                                bootstrap.Modal.getInstance(document.getElementById('disburseLoanModal')).hide();
+                                location.reload();
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Error',
+                                text: data.message,
+                                confirmButtonText: 'OK'
+                            });
+                        }
+                    },
+                    error: function(xhr, status, error) {
+                        console.error('Error:', error);
+                        console.error('Response:', xhr.responseText);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Error',
+                            text: xhr.responseJSON?.message || 'Unknown error',
+                            confirmButtonText: 'OK'
+                        });
+                    },
+                    complete: function() {
+                        // Re-enable submit button
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = '<i class="fas fa-money-bill"></i> Disburse Loan';
+                    }
+                });
+            });
+        }
+    });
+    </script>
+
+    <style>
+        .table th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+        }
+        
+        .badge {
+            font-size: 0.875rem;
+        }
+        
+        .btn-group .btn {
+            margin: 0 1px;
+        }
+        
+        .adjustment-info {
+            background: linear-gradient(135deg, #e3f2fd 0%, #f3e5f5 100%);
+            border-left: 4px solid #2196f3;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        
+        .amount-comparison {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .amount-original {
+            text-decoration: line-through;
+            color: #666;
+        }
+        
+        .amount-adjusted {
+            color: #28a745;
+            font-weight: bold;
+        }
+        
+        .savings-badge {
+            background: linear-gradient(45deg, #28a745, #20c997);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+        }
+    </style>
+}

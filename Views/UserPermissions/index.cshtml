@@ -1,0 +1,334 @@
+@model UserPermissionsViewModel
+
+
+<div class="container-xxl flex-grow-1 container-p-y">
+    <!-- Header Section -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="text-primary mb-1">
+                <i class="fas fa-user-shield me-2"></i>
+                User Permissions
+            </h2>
+            <p class="text-muted mb-0">
+                <i class="fas fa-user me-1"></i>
+                Managing permissions for <strong>@Model.UserName</strong>
+            </p>
+        </div>
+        <div>
+            <a href="@Url.Action("Index", "Users")" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-2"></i>
+                Back to Users
+            </a>                    
+        </div>
+    </div>
+
+    <!-- Main Form -->
+    <form asp-action="SaveUserPermissions" method="post">
+        <input type="hidden" asp-for="UserId" />
+
+        <div class="row">
+            <div class="col-12">
+                <div class="card shadow-sm border-0 mb-4">
+                    <div class="card-header text-white">
+                        <h4 class="card-title mb-0">
+                            <i class="fas fa-shield-alt me-2"></i>
+                            Module Permissions Overview
+                        </h4>
+                        <p class="mb-0 mt-1 opacity-75 text-black">
+                            <small>Configure access permissions for all modules and submodules</small>
+                        </p>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0">
+                                <thead class="table-light sticky-top">
+                                    <tr>
+                                        <th class="border-0 text-muted fw-semibold ps-4">
+                                            <i class="fas fa-sitemap me-2"></i>
+                                            Module / SubModule
+                                        </th>
+                                        <th class="border-0 text-center text-muted fw-semibold">
+                                            <i class="fas fa-eye me-1"></i>
+                                            Can Read
+                                        </th>
+                                        <th class="border-0 text-center text-muted fw-semibold">
+                                            <i class="fas fa-edit me-1"></i>
+                                            Can Write
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @for (int m = 0; m < Model.Modules.Count; m++)
+                                    {
+                                        var module = Model.Modules[m];
+                                        string subModuleDivId = $"submodules-{m}";
+                                        
+                                        <!-- Module Row -->
+                                        <tr class="module-row">
+                                            <td class="py-3 ps-4">
+                                                <div class="d-flex align-items-center">
+                                                    <div class="bg-primary rounded-circle p-2 me-3">
+                                                        <i class="fas fa-cube text-white"></i>
+                                                    </div>
+                                                    <div>
+                                                        <span class="fw-bold text-primary fs-6">@module.ModuleName</span>
+                                                        <br>
+                                                        <small class="text-muted">Main Module</small>
+                                                    </div>
+                                                </div>
+                                                <input type="hidden" name="Modules[@m].ModuleId" value="@module.ModuleId" />
+                                                <input type="hidden" name="Modules[@m].ModuleName" value="@module.ModuleName" />
+                                            </td>
+                                            <td class="text-center py-3">
+                                                <div class="form-check d-flex justify-content-center">
+                                                    <input type="checkbox" 
+                                                        class="form-check-input module-can-read form-check-input-lg" 
+                                                        id="module-read-@m"
+                                                        name="Modules[@m].ModuleCanRead" 
+                                                        value="true"
+                                                        @(module.ModuleCanRead ? "checked" : "") />
+                                                    <label class="form-check-label visually-hidden" for="module-read-@m">
+                                                        Can Read @module.ModuleName
+                                                    </label>
+                                                </div>
+                                            </td>
+                                            <td class="text-center py-3">
+                                                <div class="form-check d-flex justify-content-center">
+                                                    <input type="checkbox" 
+                                                        class="form-check-input module-can-write form-check-input-lg"
+                                                        id="module-write-@m"
+                                                        name="Modules[@m].ModuleCanWrite" 
+                                                        value="true"
+                                                        data-submodule-target=".submodule-group-@m"
+                                                        @(module.ModuleCanWrite ? "checked" : "") />
+                                                    <label class="form-check-label visually-hidden" for="module-write-@m">
+                                                        Can Write @module.ModuleName
+                                                    </label>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                        
+                                        <!-- SubModule Rows -->
+                                        @if (module.SubModules != null && module.SubModules.Count > 0)
+                                        {
+                                            @for (int i = 0; i < module.SubModules.Count; i++)
+                                            {
+                                                var sub = module.SubModules[i];
+                                                <tr class="submodule-row submodule-group-@m align-middle" 
+                                                    style="display:@(module.ModuleCanWrite ? "table-row" : "none")">
+                                                    <td class="py-2 ps-5">
+                                                        <div class="d-flex align-items-center">
+                                                            <div class="me-3">
+                                                                <i class="fas fa-level-up-alt fa-rotate-90 text-muted me-2"></i>
+                                                            </div>
+                                                            <div class="bg-light rounded-circle p-2 me-3">
+                                                                <i class="fas fa-puzzle-piece text-secondary"></i>
+                                                            </div>
+                                                            <div>
+                                                                <span class="fw-medium">@sub.SubModuleName</span>
+                                                                <br>
+                                                                <small class="text-muted">Sub Module</small>
+                                                            </div>
+                                                        </div>
+                                                        <input type="hidden" name="Modules[@m].SubModules[@i].SubModuleId" value="@sub.SubModuleId" />
+                                                        <input type="hidden" name="Modules[@m].SubModules[@i].SubModuleName" value="@sub.SubModuleName" />
+                                                    </td>
+                                                    <td class="text-center py-2">
+                                                        <div class="form-check d-flex justify-content-center">
+                                                            <input type="checkbox" 
+                                                                class="form-check-input" 
+                                                                id="sub-read-@m-@i"
+                                                                name="Modules[@m].SubModules[@i].CanRead" 
+                                                                value="true"
+                                                                @(sub.CanRead ? "checked" : "") />
+                                                            <label class="form-check-label visually-hidden" for="sub-read-@m-@i">
+                                                                Can Read @sub.SubModuleName
+                                                            </label>
+                                                        </div>
+                                                    </td>
+                                                    <td class="text-center py-2">
+                                                        <div class="form-check d-flex justify-content-center">
+                                                            <input type="checkbox" 
+                                                                class="form-check-input" 
+                                                                id="sub-write-@m-@i"
+                                                                name="Modules[@m].SubModules[@i].CanWrite" 
+                                                                value="true"
+                                                                @(sub.CanWrite ? "checked" : "") />
+                                                            <label class="form-check-label visually-hidden" for="sub-write-@m-@i">
+                                                                Can Write @sub.SubModuleName
+                                                            </label>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <tr class="submodule-group-@m" style="display:@(module.ModuleCanWrite ? "table-row" : "none")">
+                                                <td colspan="3" class="text-center text-muted py-3 ps-5">
+                                                    <i class="fas fa-info-circle me-2"></i>
+                                                    <em>No submodules available for @module.ModuleName</em>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="row">
+            <div class="col-12">
+                <div class="card shadow-sm border-0">
+                    <div class="card-body bg-light">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="text-muted">
+                                <i class="fas fa-info-circle me-2"></i>
+                                <small>Changes will be applied immediately after saving.</small>
+                            </div>
+                            <div>
+                                @* <a href="#" class="btn btn-outline-secondary me-2">
+                                    <i class="fas fa-times me-2"></i>
+                                    Cancel
+                                </a> *@
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-save me-2"></i>
+                                    Save Permissions
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+@section Scripts {
+    <style>
+        .card {
+            transition: all 0.3s ease;
+        }
+        
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
+        }
+        
+        .form-check-input:checked {
+            background-color: #0d6efd;
+            border-color: #0d6efd;
+        }
+        
+        .table-hover tbody tr:hover {
+            background-color: rgba(0,123,255,0.05);
+        }
+        
+        .bg-light {
+            background-color: #f8f9fa !important;
+        }
+        
+        .text-primary {
+            color: #0d6efd !important;
+        }
+        
+        .module-row {
+            background-color: #f8f9fa;
+            
+            border-left: 4px solid #0d6efd;
+        }
+        
+        .submodule-row {
+            background-color: #ffffff;
+            border-left: 2px solid #dee2e6;
+        }
+        
+        .submodule-row:hover {
+            background-color: rgba(0,123,255,0.03);
+        }
+        
+        .form-check-input-lg {
+            transform: scale(1.2);
+        }
+        
+        .sticky-top {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+        
+        .breadcrumb-item a {
+            color: #6c757d;
+        }
+        
+        .breadcrumb-item a:hover {
+            color: #0d6efd;
+        }
+    
+    </style>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const writeCheckboxes = document.querySelectorAll('.module-can-write');
+
+            writeCheckboxes.forEach(cb => {
+                cb.addEventListener('change', function () {
+                    const targetClass = cb.getAttribute('data-submodule-target');
+                    const submoduleRows = document.querySelectorAll(targetClass);
+                    
+                    submoduleRows.forEach(row => {
+                        if (cb.checked) {
+                            row.style.display = 'table-row';
+                            // Add smooth transition
+                            row.style.opacity = '0';
+                            setTimeout(() => {
+                                row.style.transition = 'opacity 0.3s ease-in-out';
+                                row.style.opacity = '1';
+                            }, 10);
+                        } else {
+                            // Smooth hide transition
+                            row.style.transition = 'opacity 0.3s ease-in-out';
+                            row.style.opacity = '0';
+                            setTimeout(() => {
+                                row.style.display = 'none';
+                                // Clear all submodule checkboxes in this row
+                                row.querySelectorAll('input[type="checkbox"]').forEach(subCb => {
+                                    subCb.checked = false;
+                                });
+                            }, 300);
+                        }
+                    });
+                });
+            });
+
+            // Add visual feedback for checkbox interactions
+            const allCheckboxes = document.querySelectorAll('input[type="checkbox"]');
+            allCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const parentRow = this.closest('tr');
+                    if (parentRow) {
+                        if (this.checked) {
+                            parentRow.classList.add('table-success');
+                            setTimeout(() => {
+                                parentRow.classList.remove('table-success');
+                            }, 500);
+                        }
+                    }
+                });
+            });
+
+            // Add "Select All" functionality for each module
+            const moduleCards = document.querySelectorAll('.card');
+            moduleCards.forEach((card, index) => {
+                const submoduleCheckboxes = card.querySelectorAll('.submodule-section input[type="checkbox"]');
+                if (submoduleCheckboxes.length > 0) {
+                    // You could add a "Select All" button here if needed
+                }
+            });
+        });
+    </script>
+}

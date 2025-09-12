@@ -1,0 +1,360 @@
+@model LMS_WEB_APP.Models.Ledger
+
+<div class="row">
+    <!-- Transaction Information -->
+    <div class="col-md-6">
+        <div class="card mb-3">
+            <div class="card-header bg-primary text-white">
+                <h6 class="mb-0"><i class="fas fa-receipt"></i> Transaction Details</h6>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-5">Transaction ID:</dt>
+                    <dd class="col-sm-7">
+                        <span class="badge badge-info">@Model.TransactionId</span>
+                    </dd>
+                    
+                    <dt class="col-sm-5">Transaction Date:</dt>
+                    <dd class="col-sm-7">@Model.TransactionDate.ToString("dd/MM/yyyy")</dd>
+                    
+                    <dt class="col-sm-5">Particulars:</dt>
+                    <dd class="col-sm-7">@(Model.Particulars ?? "N/A")</dd>
+                    
+                    <dt class="col-sm-5">Payment Method:</dt>
+                    <dd class="col-sm-7">
+                        <span class="badge badge-outline-secondary">@(Model.PaymentMethod ?? "N/A")</span>
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Member Information -->
+    <div class="col-md-6">
+        <div class="card mb-3">
+            <div class="card-header bg-success text-white">
+                <h6 class="mb-0"><i class="fas fa-user"></i> Member Details</h6>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-5">Member Name:</dt>
+                    <dd class="col-sm-7">
+                        <strong>@Model.MemberName</strong>
+                    </dd>
+                    
+                    <dt class="col-sm-5">Member Code:</dt>
+                    <dd class="col-sm-7">@Model.MemberCode</dd>
+                    
+                    <dt class="col-sm-5">Member ID:</dt>
+                    <dd class="col-sm-7">@Model.MemberId</dd>
+                    
+                    @if (Model.LoanId.HasValue)
+                    {
+                        <dt class="col-sm-5">Related Loan:</dt>
+                        <dd class="col-sm-7">
+                            <a href="javascript:void(0)" onclick="viewLoanDetails(@Model.LoanId)" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-external-link-alt"></i> View Loan #@Model.LoanId
+                            </a>
+                        </dd>
+                    }
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Financial Details -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card mb-3">
+            <div class="card-header bg-warning text-dark">
+                <h6 class="mb-0"><i class="fas fa-calculator"></i> Financial Summary</h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <!-- Debit/Credit Summary -->
+                    <div class="col-md-4">
+                        <div class="text-center p-3 border rounded">
+                            <h5 class="text-danger mb-2">Debit Amount</h5>
+                            <h4 class="@(Model.DebitAmount > 0 ? "text-danger" : "text-muted")">
+                                ₹@Model.DebitAmount.ToString("N2")
+                            </h4>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="text-center p-3 border rounded">
+                            <h5 class="text-success mb-2">Credit Amount</h5>
+                            <h4 class="@(Model.CreditAmount > 0 ? "text-success" : "text-muted")">
+                                ₹@Model.CreditAmount.ToString("N2")
+                            </h4>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="text-center p-3 border rounded">
+                            <h5 class="mb-2">Balance</h5>
+                            <h4 class="@(Model.Balance >= 0 ? "text-success" : "text-danger")">
+                                ₹@Model.Balance.ToString("N2")
+                            </h4>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Detailed Financial Categories -->
+<div class="row">
+    <!-- Receipt Categories -->
+    <div class="col-md-6">
+        <div class="card mb-3">
+            <div class="card-header bg-success text-white">
+                <h6 class="mb-0"><i class="fas fa-arrow-down"></i> Receipt Categories</h6>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-6">Loan Amount:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.LoanAmountReceipt.HasValue && Model.LoanAmountReceipt > 0)
+                        {
+                            <span class="text-success fw-bold">₹@Model.LoanAmountReceipt.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Interest Amount:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.InterestAmountReceipt.HasValue && Model.InterestAmountReceipt > 0)
+                        {
+                            <span class="text-success fw-bold">₹@Model.InterestAmountReceipt.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Fix Amount:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.FixAmountReceipt.HasValue && Model.FixAmountReceipt > 0)
+                        {
+                            <span class="text-primary fw-bold">₹@Model.FixAmountReceipt.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Amanat:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.AmanatReceipt.HasValue && Model.AmanatReceipt > 0)
+                        {
+                            <span class="text-warning fw-bold">₹@Model.AmanatReceipt.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Kutumbkosh:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.KutumbkoshReceipt.HasValue && Model.KutumbkoshReceipt > 0)
+                        {
+                            <span class="text-secondary fw-bold">₹@Model.KutumbkoshReceipt.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Anshpunji:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.AnshpunjiReceipt.HasValue && Model.AnshpunjiReceipt > 0)
+                        {
+                            <span class="text-dark fw-bold">₹@Model.AnshpunjiReceipt.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Categories -->
+    <div class="col-md-6">
+        <div class="card mb-3">
+            <div class="card-header bg-danger text-white">
+                <h6 class="mb-0"><i class="fas fa-arrow-up"></i> Payment Categories</h6>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-6">Loan Payment:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.LoanAmountPayment.HasValue && Model.LoanAmountPayment > 0)
+                        {
+                            <span class="text-danger fw-bold">₹@Model.LoanAmountPayment.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Interest Payment:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.InterestAmountPayment.HasValue && Model.InterestAmountPayment > 0)
+                        {
+                            <span class="text-danger fw-bold">₹@Model.InterestAmountPayment.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Fix Amount Payment:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.FixAmountPayment.HasValue && Model.FixAmountPayment > 0)
+                        {
+                            <span class="text-danger fw-bold">₹@Model.FixAmountPayment.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Amanat Payment:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.AmanatPayment.HasValue && Model.AmanatPayment > 0)
+                        {
+                            <span class="text-danger fw-bold">₹@Model.AmanatPayment.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Kutumbkosh Payment:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.KutumbkoshPayment.HasValue && Model.KutumbkoshPayment > 0)
+                        {
+                            <span class="text-danger fw-bold">₹@Model.KutumbkoshPayment.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                    
+                    <dt class="col-sm-6">Anshpunji Payment:</dt>
+                    <dd class="col-sm-6 text-end">
+                        @if (Model.AnshpunjiPayment.HasValue && Model.AnshpunjiPayment > 0)
+                        {
+                            <span class="text-danger fw-bold">₹@Model.AnshpunjiPayment.Value.ToString("N2")</span>
+                        }
+                        else
+                        {
+                            <span class="text-muted">-</span>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Audit Information -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-info text-white">
+                <h6 class="mb-0"><i class="fas fa-history"></i> Audit Information</h6>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <dl class="row">
+                            <dt class="col-sm-4">Created By:</dt>
+                            <dd class="col-sm-8">
+                                <span class="badge badge-light">@(Model.CreatedBy ?? "System")</span>
+                            </dd>
+                            
+                            <dt class="col-sm-4">Created Date:</dt>
+                            <dd class="col-sm-8">@Model.CreatedDate.ToString("dd/MM/yyyy HH:mm:ss")</dd>
+                        </dl>
+                    </div>
+                    <div class="col-md-6">
+                        <dl class="row">
+                            @if (!string.IsNullOrEmpty(Model.UpdatedBy))
+                            {
+                                <dt class="col-sm-4">Updated By:</dt>
+                                <dd class="col-sm-8">
+                                    <span class="badge badge-secondary">@Model.UpdatedBy</span>
+                                </dd>
+                            }
+                            
+                            @if (Model.UpdatedDate.HasValue)
+                            {
+                                <dt class="col-sm-4">Updated Date:</dt>
+                                <dd class="col-sm-8">@Model.UpdatedDate.Value.ToString("dd/MM/yyyy HH:mm:ss")</dd>
+                            }
+                            
+                            <dt class="col-sm-4">Status:</dt>
+                            <dd class="col-sm-8">
+                                <span class="badge @(Model.Status ? "badge-success" : "badge-danger")">
+                                    @(Model.Status ? "Active" : "Inactive")
+                                </span>
+                            </dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* Special highlighting for loan adjustment entries *@
+@if (Model.TransactionId.StartsWith("LADJ-"))
+{
+    <div class="alert alert-warning mt-3" role="alert">
+        <i class="fas fa-balance-scale me-2"></i>
+        <strong>Loan Adjustment Entry:</strong> This entry was automatically generated from a loan adjustment process.
+        The amounts shown reflect the adjustments made to reduce the member's loan payable amount.
+    </div>
+}
+
+<style>
+    .badge-outline-secondary {
+        color: #6c757d;
+        border: 1px solid #6c757d;
+        background-color: transparent;
+    }
+    
+    .badge-light {
+        color: #495057;
+        background-color: #f8f9fa;
+    }
+    
+    .card-header h6 {
+        margin-bottom: 0;
+    }
+    
+    dt {
+        font-weight: 600;
+    }
+    
+    .border {
+        border: 1px solid #dee2e6 !important;
+    }
+</style>

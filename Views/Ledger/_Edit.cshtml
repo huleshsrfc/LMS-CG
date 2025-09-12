@@ -1,0 +1,278 @@
+@model LMS_WEB_APP.Models.Ledger
+
+<form id="editLedgerForm" method="post" action="@Url.Action("Edit", "Ledger")">
+    @Html.AntiForgeryToken()
+    @Html.HiddenFor(m => m.Id)
+    @Html.HiddenFor(m => m.TransactionId)
+    @Html.HiddenFor(m => m.MemberId)
+    @Html.HiddenFor(m => m.CreatedBy)
+    @Html.HiddenFor(m => m.CreatedDate)
+
+    <div class="row">
+        <!-- Left Column -->
+        <div class="col-md-6">
+            <div class="form-group mb-3">
+                <label class="form-label">Transaction ID</label>
+                <input type="text" class="form-control" value="@Model.TransactionId" readonly>
+            </div>
+
+            <div class="form-group mb-3">
+                <label class="form-label">Member</label>
+                <input type="text" class="form-control" value="@Model.Member?.Name" readonly>
+            </div>
+
+            <div class="form-group mb-3">
+                <label asp-for="TransactionDate" class="form-label">Transaction Date *</label>
+                <input asp-for="TransactionDate" type="date" class="form-control" required>
+                <span asp-validation-for="TransactionDate" class="text-danger"></span>
+            </div>
+
+            <div class="form-group mb-3">
+                <label asp-for="Particulars" class="form-label">Particulars *</label>
+                <textarea asp-for="Particulars" class="form-control" rows="3" placeholder="Enter transaction details" required></textarea>
+                <span asp-validation-for="Particulars" class="text-danger"></span>
+            </div>
+
+            <div class="form-group mb-3">
+                <label asp-for="PaymentMethod" class="form-label">Payment Method</label>
+                <select asp-for="PaymentMethod" class="form-control" asp-items="ViewBag.PaymentMethods">
+                    <option value="">Select Payment Method</option>
+                </select>
+                <span asp-validation-for="PaymentMethod" class="text-danger"></span>
+            </div>
+        </div>
+
+        <!-- Right Column -->
+        <div class="col-md-6">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="DebitAmount" class="form-label">Debit Amount</label>
+                        <div class="input-group">
+                            <span class="input-group-text">₹</span>
+                            <input asp-for="DebitAmount" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                        </div>
+                        <span asp-validation-for="DebitAmount" class="text-danger"></span>
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    <div class="form-group mb-3">
+                        <label asp-for="CreditAmount" class="form-label">Credit Amount</label>
+                        <div class="input-group">
+                            <span class="input-group-text">₹</span>
+                            <input asp-for="CreditAmount" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                        </div>
+                        <span asp-validation-for="CreditAmount" class="text-danger"></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Receipt Amounts Section -->
+            <div class="card mb-3">
+                <div class="card-header bg-success text-white py-2">
+                    <h6 class="mb-0">Receipt Amounts</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="LoanAmountReceipt" class="form-label small">Loan Amount</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="LoanAmountReceipt" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="InterestAmountReceipt" class="form-label small">Interest</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="InterestAmountReceipt" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="FixAmountReceipt" class="form-label small">Fix Amount</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="FixAmountReceipt" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="AmanatReceipt" class="form-label small">Amanat</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="AmanatReceipt" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="KutumbkoshReceipt" class="form-label small">Kutumbkosh</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="KutumbkoshReceipt" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="AnshpunjiReceipt" class="form-label small">Anshpunji</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="AnshpunjiReceipt" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Payment Amounts Section -->
+            <div class="card mb-3">
+                <div class="card-header bg-danger text-white py-2">
+                    <h6 class="mb-0">Payment Amounts</h6>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="LoanAmountPayment" class="form-label small">Loan Amount</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="LoanAmountPayment" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="InterestAmountPayment" class="form-label small">Interest</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="InterestAmountPayment" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="FixAmountPayment" class="form-label small">Fix Amount</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="FixAmountPayment" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="AmanatPayment" class="form-label small">Amanat</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="AmanatPayment" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="KutumbkoshPayment" class="form-label small">Kutumbkosh</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="KutumbkoshPayment" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-2">
+                                <label asp-for="AnshpunjiPayment" class="form-label small">Anshpunji</label>
+                                <div class="input-group input-group-sm">
+                                    <span class="input-group-text">₹</span>
+                                    <input asp-for="AnshpunjiPayment" type="number" class="form-control" step="0.01" min="0" placeholder="0.00">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save"></i> Update Entry
+        </button>
+    </div>
+</form>
+
+<script>
+$(document).ready(function() {
+    // Handle form submission
+    $('#editLedgerForm').on('submit', function(e) {
+        e.preventDefault();
+        
+        // Show loading
+        const submitBtn = $(this).find('button[type="submit"]');
+        const originalText = submitBtn.html();
+        submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Updating...');
+        
+        $.ajax({
+            url: $(this).attr('action'),
+            type: 'POST',
+            data: $(this).serialize(),
+            success: function(response) {
+                if (response.success) {
+                    $('#ledgerModal').modal('hide');
+                    showAlert(response.message, 'success');
+                    loadLedgerData(); // Refresh the table
+                } else {
+                    showAlert(response.message || 'Error updating ledger entry', 'danger');
+                    if (response.errors) {
+                        response.errors.forEach(function(error) {
+                            showAlert(error, 'warning');
+                        });
+                    }
+                }
+            },
+            error: function(xhr, status, error) {
+                showAlert('Error updating ledger entry: ' + error, 'danger');
+            },
+            complete: function() {
+                submitBtn.prop('disabled', false).html(originalText);
+            }
+        });
+    });
+
+    // Auto-calculate total amounts
+    function calculateTotals() {
+        const receiptInputs = $('input[asp-for*="Receipt"]');
+        const paymentInputs = $('input[asp-for*="Payment"]');
+        
+        let totalReceipt = 0;
+        receiptInputs.each(function() {
+            totalReceipt += parseFloat($(this).val() || 0);
+        });
+        
+        let totalPayment = 0;
+        paymentInputs.each(function() {
+            totalPayment += parseFloat($(this).val() || 0);
+        });
+        
+        $('#CreditAmount').val(totalReceipt.toFixed(2));
+        $('#DebitAmount').val(totalPayment.toFixed(2));
+    }
+
+    // Bind calculation to input changes
+    $('input[asp-for*="Receipt"], input[asp-for*="Payment"]').on('input', calculateTotals);
+});
+</script>
